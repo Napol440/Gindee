@@ -16,6 +16,7 @@ from linebot.v3.messaging import PostbackAction, QuickReply, QuickReplyItem, Tex
 from app import db, line_client, quota
 from app.config import settings
 from app.features import scan_medicine
+from app import scheduled_reports
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ def tick() -> None:
     _maybe_cleanup_food_log(now)
     _purge_video_reviews(now)
     _send_due_reminders(now)
+    scheduled_reports.run_due(now)
     _mark_missed_and_followup(now)
     _contact_nudges(now)
 

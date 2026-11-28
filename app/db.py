@@ -424,6 +424,23 @@ def _migration_v15_daily_wellness(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_v16_scheduled_reports(conn: sqlite3.Connection) -> None:
+    """Idempotency records for scheduled LINE nutrition reports."""
+    conn.executescript(
+        """
+        CREATE TABLE scheduled_report_delivery (
+            user_id TEXT NOT NULL,
+            report_type TEXT NOT NULL,
+            period_key TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'sending',
+            claimed_at INTEGER NOT NULL,
+            delivered_at INTEGER,
+            PRIMARY KEY (user_id, report_type, period_key)
+        );
+        """
+    )
+
+
 MIGRATIONS = [
     ("v1_foundation", _migration_v1_foundation),
     ("v2_food_log", _migration_v2_food_log),
@@ -442,6 +459,7 @@ MIGRATIONS = [
     ("v14_line_profile_reset", _migration_v14_line_profile_reset),
     ("v15_line_connection", _migration_v15_line_connection),
     ("v15_daily_wellness", _migration_v15_daily_wellness),
+    ("v16_scheduled_reports", _migration_v16_scheduled_reports),
 ]
 
 
