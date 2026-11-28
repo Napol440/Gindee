@@ -1,7 +1,7 @@
 """Demo mode: try every feature without an AI key or real data.
 
 Turn it on with DEMO_MODE=true. Then:
-- If no OPENROUTER_API_KEY is set, AI calls are answered by a stand-in that
+- If no OPENAI_API_KEY is set, AI calls are answered by a stand-in that
   builds realistic replies from the Thai food table (typed meals are matched to
   real dishes; photos get a sample plate; tips and micronutrients follow simple
   nutrition rules). The app shows a "Demo" label so nobody mistakes them for
@@ -28,7 +28,7 @@ from app.config import settings
 
 def ai_mode() -> str:
     """'real' with a key, 'demo' with the stand-in, 'off' otherwise."""
-    if settings.openrouter_api_key:
+    if settings.openai_api_key:
         return "real"
     return "demo" if settings.demo_mode else "off"
 

@@ -114,7 +114,7 @@ def test_synced_activity_is_idempotent(client):
 
 def test_scan_unavailable_without_key(client, monkeypatch):
     from app.config import settings
-    monkeypatch.setattr(settings, "openrouter_api_key", "")
+    monkeypatch.setattr(settings, "openai_api_key", "")
     r = client.post("/api/scan", headers=H(), files={"file": ("a.jpg", b"x", "image/jpeg")})
     assert r.status_code == 503
 
@@ -128,17 +128,29 @@ def _png_bytes():
 
 
 def _fake_model(monkeypatch, reply):
-    """Stand in for OpenRouter: record what was sent, return a canned reply."""
+    """Record the OpenAI Responses request and provide a sample response."""
+    import base64
+    import httpx
+
     from app import llm
     from app.config import settings
-    monkeypatch.setattr(settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(settings, "openai_api_key", "test-key")
     calls = []
 
-    def fake(system_prompt, user_text, image_bytes=None, image_mime="image/jpeg", timeout=0, **kw):
-        calls.append({"mime": image_mime, "bytes": len(image_bytes or b"")})
-        return reply
+    def fake(url, *, json, headers, timeout):
+        assert url == "https://api.openai.com/v1/responses"
+        assert headers["Authorization"] == "Bearer test-key"
+        assert json["store"] is False
+        assert json["text"]["format"]["type"] == "json_object"
+        image = next(part for part in json["input"][0]["content"] if part["type"] == "input_image")
+        mime, encoded = image["image_url"].removeprefix("data:").split(";base64,", 1)
+        calls.append({"mime": mime, "bytes": len(base64.b64decode(encoded))})
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "status": "completed",
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": reply}]}],
+        })
 
-    monkeypatch.setattr(llm, "call_vision_llm", fake)
+    monkeypatch.setattr(llm.httpx, "post", fake)
     return calls
 
 

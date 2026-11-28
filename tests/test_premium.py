@@ -59,9 +59,9 @@ def test_paywall_and_report(client):
 def test_micronutrients_estimate_is_validated_and_cached(client, monkeypatch):
     h = user(client, sex="male")
     client.post("/api/premium/activate", json={}, headers=h)
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "")
+    monkeypatch.setattr(config.settings, "openai_api_key", "")
     assert client.post("/api/report/micros", json={"days": 7}, headers=h).status_code == 503
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(config.settings, "openai_api_key", "test-key")
     assert client.post("/api/report/micros", json={"days": 7}, headers=h).status_code == 409  # nothing logged
 
     calls = []

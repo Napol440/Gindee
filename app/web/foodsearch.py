@@ -1,7 +1,6 @@
 """Food Search (Premium): foods to buy or cook today that fit what you still need.
 
-With a real AI key, the model searches the web (OpenRouter's ":online" web
-plugin) for real dishes and products available in Thailand, with estimated
+With an OpenAI API key, the model uses OpenAI web search for real dishes and products available in Thailand, with estimated
 nutrition and a source link. Gindee itself then sorts every result into
 nutrition categories from its numbers (it doesn't trust the model's labels),
 checks allergens, and hides foods that clash with the user's allergies or diet.
@@ -20,7 +19,6 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app import allergens, db, llm
-from app.config import settings
 from app.features import food_log, food_scan
 from app.web import api, exercise, premium
 
@@ -35,6 +33,7 @@ At least 6 of the 8 should be Thai dishes or products sold in Thailand; avoid ge
 Each food must be one meal or snack of at most {max_kcal} kcal.
 Prefer items with published nutrition (convenience-store labels, chain menus, recipe sites); otherwise estimate
 from typical recipes. Never include anything containing the listed allergens, and respect the diet settings.
+Search with general food terms. Do not send the user's personal dietary details as search queries.
 
 Return ONLY valid JSON with no markdown fences, exactly this shape:
 {"foods": [{"name_en": "...", "name_th": "...", "where": "e.g. 7-Eleven, street food, recipe",
@@ -121,11 +120,9 @@ def _online_foods(query: str, needs: dict, lang: str) -> Optional[list[dict]]:
            + (f"; also avoid: {needs['allergy_other']}" if needs["allergy_other"] else "") + "."]
     if query:
         req.append(f"They are looking for: {query}")
-    model = settings.openrouter_model + ":online"
     max_kcal = int(min(max(needs["kcal_left"], 300), 750))
     prompt = PROMPT.replace("{lang}", "Thai" if lang == "th" else "English").replace("{max_kcal}", str(max_kcal))
-    raw = llm.call_text_json(prompt, "\n".join(req),
-                             timeout=90, model=model, max_tokens=4000)
+    raw = llm.search_food_json(prompt, "\n".join(req))
     if not isinstance(raw, dict) or not isinstance(raw.get("foods"), list):
         return None
     out = []
@@ -151,7 +148,7 @@ def food_search(body: SearchIn, user_id: str = Depends(premium.require_premium))
     from app import demo
     needs = _needs(user_id)
     query = body.query.strip()
-    key = f"search:{needs['today']}:{body.lang}:" + hashlib.sha256(
+    key = f"openai-search:{needs['today']}:{body.lang}:" + hashlib.sha256(
         json.dumps([query, needs["kcal_left"] // 50, needs["protein_left"] // 5, needs["conditions"],
                     needs["allergies"], needs["allergy_other"]]).encode()).hexdigest()[:16]
     with db.db() as conn:

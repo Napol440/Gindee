@@ -449,7 +449,7 @@ class CoachIn(BaseModel):
 @router.post("/coach")
 async def coach(body: CoachIn, user_id: str = Depends(current_user)) -> dict:
     """Healthier swaps, next-meal idea, tip and sodium/fibre estimate for one meal."""
-    if not (demo.ai_available() or settings.gemini_coach_api_key):
+    if not demo.ai_available():
         raise HTTPException(503, "scan_unavailable")
     from starlette.concurrency import run_in_threadpool
 

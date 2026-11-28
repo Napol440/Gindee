@@ -21,7 +21,7 @@ logging.disable(logging.INFO)  # keep the transcript clean
 
 os.environ["LINE_CHANNEL_SECRET"] = "sim-secret"
 os.environ["DB_PATH"] = "data/simulate.db"
-os.environ["OPENROUTER_API_KEY"] = "sim-key"  # never sent; LLM is mocked
+os.environ["OPENAI_API_KEY"] = "sim-key"  # never sent; LLM is mocked
 
 # Fresh DB each run.
 for suffix in ("", "-shm", "-wal"):
@@ -155,6 +155,7 @@ def mock_vision_json(system_prompt, user_text, image_bytes=None,
 
 
 llm.call_vision_json = mock_vision_json
+llm.call_medicine_vision_json = mock_vision_json
 
 
 def mock_text_json(system_prompt, user_text, **kw):
