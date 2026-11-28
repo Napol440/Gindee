@@ -21,10 +21,9 @@ logger = logging.getLogger(__name__)
 CONNECT = MessageAction(label="Connect GinDee", text="Connect GinDee")
 CREATE_PROFILE = MessageAction(label="Create profile", text="Profile")
 EDIT_PROFILE = MessageAction(label="Edit profile", text="Profile")
-SIGN_OUT = MessageAction(label="Sign out", text="Sign out")
+OPEN = MessageAction(label="Open GinDee", text="Open GinDee")
 FORGET_PROFILE = MessageAction(label="Forget profile", text="Forget profile")
 PROFILE_RESET_PREFIX = "gindee:forget-profile:"
-CONFIRM_SIGN_OUT = PostbackAction(label="Sign out all devices", data="gindee:signout")
 SUMMARY = MessageAction(label="Today's summary", text="Today's summary")
 SEND_MEAL = "Send a food photo or describe what you ate."
 WELCOME = (
@@ -34,6 +33,7 @@ WELCOME = (
     "✅ Tap Log meal to save it, or send Today to see what you’ve logged.\n\n"
     "Send Help any time to see these steps again."
 )
+USE_FORGET = "To disconnect this LINE account and reset your diary, use Forget profile."
 COACH_TIP_TIMEOUT = 15
 FETCHING_DELAY = 2.0
 
@@ -50,18 +50,21 @@ async def _profile_action(user_id):
 
 
 async def _diary_reply(user_id, text, *actions):
-    active = await run_in_threadpool(line_sync.has_active_session, user_id)
+    connected = await run_in_threadpool(line_sync.is_connected, user_id)
     profile = await _profile_action(user_id)
-    profile_actions = (profile, FORGET_PROFILE) if profile is EDIT_PROFILE else (profile,)
-    if active:
-        return _reply(text, *actions, *profile_actions, SIGN_OUT)
+    profile_actions = (profile, FORGET_PROFILE) if connected or profile is EDIT_PROFILE else (profile,)
+    if connected:
+        if text == WELCOME:
+            text = text.replace("Tap Connect GinDee to sync your diary with the website.",
+                                "Tap Open GinDee to view your synced diary.")
+        return _reply(text, *actions, *profile_actions)
     return _reply(text, CONNECT, *actions, *profile_actions)
 
 
 async def _website_link(user_id, *, profile=False):
     origin = os.environ.get("GINDEE_BASE_URL", "").rstrip("/")
     parsed = urlsplit(origin)
-    retry = await _profile_action(user_id) if profile else CONNECT
+    retry = await _profile_action(user_id) if profile else OPEN
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
             or parsed.path or parsed.query or parsed.fragment):
         logger.warning("Set GINDEE_BASE_URL to the public HTTPS website origin")
@@ -102,7 +105,7 @@ async def _estimate_photo(message_id, user_id):
         await image.close()
 
 
-async def _meal_reply_with_status(message_id, user_id, estimate):
+async def _meal_reply_with_status(message_id, user_id, estimate, *, show_status):
     loop = asyncio.get_running_loop()
     deadline = loop.time() + FETCHING_DELAY
     estimate_result = await estimate
@@ -113,10 +116,11 @@ async def _meal_reply_with_status(message_id, user_id, estimate):
 
     result = asyncio.create_task(_meal_reply(message_id, user_id, estimate_result["items"]))
     try:
-        await asyncio.wait({result}, timeout=max(0, deadline - loop.time()))
-        if not result.done():
-            # A push preserves the reply token for the estimate and stays ahead of the final reply.
-            await run_in_threadpool(line_client.safe_push, user_id, [_reply("Fetching...")])
+        if show_status:
+            await asyncio.wait({result}, timeout=max(0, deadline - loop.time()))
+            if not result.done():
+                # A separate push preserves the reply token for the estimate.
+                await run_in_threadpool(line_client.safe_push, user_id, [_reply("Fetching...", OPEN)])
         return await result
     finally:
         if not result.done():
@@ -124,15 +128,17 @@ async def _meal_reply_with_status(message_id, user_id, estimate):
             await asyncio.gather(result, return_exceptions=True)
 
 
-async def _message_reply(message, user_id):
+async def _message_reply(message, user_id, *, show_status):
     if isinstance(message, ImageMessageContent):
-        return await _meal_reply_with_status(message.id, user_id, _estimate_photo(message.id, user_id))
+        return await _meal_reply_with_status(
+            message.id, user_id, _estimate_photo(message.id, user_id), show_status=show_status,
+        )
     if isinstance(message, TextMessageContent):
         text = message.text.strip()
         command = text.casefold().removeprefix("/").strip()
         if command in {"help", "start"}:
             return await _diary_reply(user_id, WELCOME, SUMMARY)
-        if command == "connect gindee":
+        if command in {"connect gindee", "open gindee"}:
             return await _website_link(user_id)
         if command in {"profile", "create profile", "edit profile"}:
             return await _website_link(user_id, profile=True)
@@ -144,11 +150,10 @@ async def _message_reply(message, user_id):
                 "This confirmation expires in five minutes.",
                 PostbackAction(label="Confirm reset", data=PROFILE_RESET_PREFIX + token),
             )
+        if command == "log meal":
+            return _reply("Tap Log meal under a KinDee estimate to save it.")
         if command == "sign out":
-            return _reply(
-                "Sign out of the GinDee website on all devices? Your profile and meals will be saved.",
-                CONFIRM_SIGN_OUT,
-            )
+            return _reply(USE_FORGET, FORGET_PROFILE)
         if command in {"today", "today's summary", "today’s summary"}:
             day = await run_in_threadpool(line_sync.today, user_id)
             entries = day["entries"]
@@ -167,7 +172,9 @@ async def _message_reply(message, user_id):
         if len(food) < 2:
             return _reply(SEND_MEAL)
         body = line_sync.DescribeIn(text=food[:300], message_id=message.id)
-        return await _meal_reply_with_status(message.id, user_id, line_sync.estimate_text(body, user_id))
+        return await _meal_reply_with_status(
+            message.id, user_id, line_sync.estimate_text(body, user_id), show_status=show_status,
+        )
     return _reply(SEND_MEAL)
 
 
@@ -202,7 +209,10 @@ async def handle_event(event):
             if not isinstance(event.source, UserSource) or not event.source.user_id:
                 reply = _reply("Please message me in a one-to-one chat.")
             elif isinstance(event, MessageEvent):
-                reply = await _message_reply(event.message, event.source.user_id)
+                reply = await _message_reply(
+                    event.message, event.source.user_id,
+                    show_status=not event.delivery_context.is_redelivery,
+                )
             elif (event.postback.data or "").startswith(PROFILE_RESET_PREFIX):
                 token = event.postback.data.removeprefix(PROFILE_RESET_PREFIX)
                 reset = await run_in_threadpool(line_sync.forget_profile, event.source.user_id, token)
@@ -213,9 +223,8 @@ async def handle_event(event):
                 else:
                     reply = _reply("This reset confirmation is no longer valid. Tap Forget profile to try again.",
                                    FORGET_PROFILE)
-            elif event.postback.data == CONFIRM_SIGN_OUT.data:
-                await run_in_threadpool(line_sync.revoke_user_sessions, event.source.user_id)
-                reply = await _diary_reply(event.source.user_id, "Signed out of GinDee on all devices.")
+            elif event.postback.data == "gindee:signout":
+                reply = _reply(USE_FORGET, FORGET_PROFILE)
             else:
                 match = re.fullmatch(r"gindee:log:([0-9]{1,32})", event.postback.data or "")
                 if not match:
@@ -235,4 +244,8 @@ async def handle_event(event):
     except Exception as exc:
         logger.warning("LINE meal processing failed (%s)", type(exc).__name__)
         reply = _reply("GinDee couldn't complete that request. Please try again.")
+    if isinstance(event.source, UserSource) and event.source.user_id:
+        items = reply.quick_reply.items if reply.quick_reply else []
+        if all(item.action.label != OPEN.label for item in items):
+            reply.quick_reply = QuickReply(items=[*items, QuickReplyItem(action=OPEN)])
     await run_in_threadpool(line_client.safe_reply, reply_token, [reply])

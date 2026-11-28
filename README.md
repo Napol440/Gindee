@@ -86,7 +86,7 @@ LINE Official Account bot for Thai food calorie estimation, food logging, medici
 
 ### LINE replies
 
-Each webhook event uses at most one reply. On `/callback`, the bot can send a **Fetching...** push after two seconds once it identifies the input as food and is still preparing the reply. Commands, button taps, and non-food input skip the acknowledgement. If LINE rejects the push, the bot still sends the normal reply. Scheduled reminders, caregiver notices, and form-check results also use pushes.
+Each webhook event uses at most one reply. On `/callback`, the bot can send a **Fetching...** push after two seconds once it identifies the input as food and is still preparing the reply. Startup and follow events, commands, button taps, non-food input, and LINE redeliveries skip the acknowledgement. Open GinDee is available in private chat replies and issues a fresh one-time web sign-in link. Browser sign-out and session expiry leave the LINE connection in place. Confirm Forget profile in LINE to clear the connection and reset the diary. If LINE rejects the push, the bot still sends the normal reply. Scheduled reminders, caregiver notices, and form-check results also use pushes.
 
 Send **Help** to replay the welcome instructions. **Forget profile** opens a one-time confirmation to clear your profile and meal diary and sign out on all devices. You can then tap **Create profile** to start with an empty diary.
 

@@ -37,22 +37,16 @@ def session_user(token: Optional[str]) -> Optional[str]:
     return row["user_id"] if row else None
 
 
-def has_active_session(user_id: str) -> bool:
+def is_connected(user_id: str) -> bool:
     with db.db() as conn:
         return conn.execute(
-            "SELECT 1 FROM line_web_session WHERE user_id = ? AND expires > ? LIMIT 1",
-            (user_id, int(time.time())),
+            "SELECT 1 FROM line_connection WHERE user_id = ?", (user_id,),
         ).fetchone() is not None
 
 
 def _revoke_user_sessions(conn, user_id: str) -> None:
     conn.execute("DELETE FROM line_web_session WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM line_web_link WHERE user_id = ?", (user_id,))
-
-
-def revoke_user_sessions(user_id: str) -> None:
-    with db.db() as conn:
-        _revoke_user_sessions(conn, user_id)
 
 
 def request_profile_reset(user_id: str) -> str:
@@ -100,6 +94,7 @@ def forget_profile(user_id: str, token: str) -> bool:
             (int(time.time()), user_id),
         )
         _revoke_user_sessions(conn, user_id)
+        conn.execute("DELETE FROM line_connection WHERE user_id = ?", (user_id,))
     from app.web import photos
     for row in photos_to_remove:
         photos.remove_file(row["file"])
@@ -141,6 +136,7 @@ def sign_in(body: LinkIn, request: Request, response: Response) -> dict:
         ).fetchone()
         if not row:
             raise HTTPException(410, "link_expired")
+        conn.execute("INSERT OR IGNORE INTO line_connection (user_id) VALUES (?)", (row["user_id"],))
         conn.execute("DELETE FROM line_web_session WHERE expires <= ?", (now,))
         conn.execute("INSERT INTO line_web_session VALUES (?, ?, ?)",
                      (_digest(session), row["user_id"], now + SESSION_TTL))
