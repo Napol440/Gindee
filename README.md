@@ -40,14 +40,14 @@ Medicine reminders remain in the LINE bot only; the web app doesn't show them.
 
 ### Deploy the complete app on Render
 
-The repository includes `render.yaml` for deploying the web app and FastAPI backend together as one Render web service. It also provisions a persistent disk for SQLite data and uploaded meal photos.
+The repository includes `render.yaml` for deploying the web app and FastAPI backend together as one **free** Render web service. The free service has an ephemeral filesystem, so SQLite data and uploaded meal photos can be lost whenever Render restarts, redeploys, or spins the service down. Use this setup for a demo or trial, not for storing data you need to keep.
 
 1. Push this repository, including `render.yaml`, to GitHub.
 2. In Render, choose **New → Blueprint**, connect the GitHub repository, and apply the Blueprint.
 3. Enter `OPENAI_API_KEY` when Render prompts for it. Add `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN` in the service's environment settings if you want the LINE bot enabled.
 4. Once Render provides the public service URL, set `GINDEE_BASE_URL` to that URL if you use the LINE bot's connect links. Set the LINE webhook to `https://<your-service>.onrender.com/webhook`.
 
-The service listens on Render's `$PORT` and exposes `/healthz` as its health check. Keep it as one instance: the app uses SQLite and runs its reminder scheduler inside the web process. The persistent disk keeps the database and meal photos across deploys and restarts. The Starter instance and persistent disk are paid Render resources.
+The service listens on Render's `$PORT` and exposes `/healthz` as its health check. Keep it as one instance: the app uses SQLite and runs its reminder scheduler inside the web process. Free Render services spin down after 15 minutes without traffic and can take about a minute to wake up. Render requires a paid service for persistent disks; its free Postgres database expires after 30 days. OpenAI API usage is billed separately by OpenAI.
 
 ### Demo mode (presentations)
 
