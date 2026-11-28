@@ -43,13 +43,21 @@ def _reply(text, *actions):
     return TextMessage(text=text[:4500], quick_reply=quick_reply)
 
 
+def _with_diary_shortcuts(reply):
+    items = reply.quick_reply.items if reply.quick_reply else []
+    labels = {item.action.label for item in items}
+    shortcuts = [QuickReplyItem(action=action) for action in (SUMMARY, OPEN) if action.label not in labels]
+    reply.quick_reply = QuickReply(items=[*items, *shortcuts])
+    return reply
+
+
 async def _profile_action(user_id):
     if await run_in_threadpool(food_log._get_profile, user_id):
         return EDIT_PROFILE
     return CREATE_PROFILE
 
 
-async def _diary_reply(user_id, text, *actions):
+async def _diary_reply(user_id, text):
     connected = await run_in_threadpool(line_sync.is_connected, user_id)
     profile = await _profile_action(user_id)
     profile_actions = (profile, FORGET_PROFILE) if connected or profile is EDIT_PROFILE else (profile,)
@@ -57,8 +65,8 @@ async def _diary_reply(user_id, text, *actions):
         if text == WELCOME:
             text = text.replace("Tap Connect GinDee to sync your diary with the website.",
                                 "Tap Open GinDee to view your synced diary.")
-        return _reply(text, *actions, *profile_actions)
-    return _reply(text, CONNECT, *actions, *profile_actions)
+        return _reply(text, *profile_actions)
+    return _reply(text, CONNECT, *profile_actions)
 
 
 async def _website_link(user_id, *, profile=False):
@@ -120,7 +128,7 @@ async def _meal_reply_with_status(message_id, user_id, estimate, *, show_status)
             await asyncio.wait({result}, timeout=max(0, deadline - loop.time()))
             if not result.done():
                 # A separate push preserves the reply token for the estimate.
-                await run_in_threadpool(line_client.safe_push, user_id, [_reply("Fetching...", OPEN)])
+                await run_in_threadpool(line_client.safe_push, user_id, [_with_diary_shortcuts(_reply("Fetching..."))])
         return await result
     finally:
         if not result.done():
@@ -137,7 +145,7 @@ async def _message_reply(message, user_id, *, show_status):
         text = message.text.strip()
         command = text.casefold().removeprefix("/").strip()
         if command in {"help", "start"}:
-            return await _diary_reply(user_id, WELCOME, SUMMARY)
+            return await _diary_reply(user_id, WELCOME)
         if command in {"connect gindee", "open gindee"}:
             return await _website_link(user_id)
         if command in {"profile", "create profile", "edit profile"}:
@@ -202,7 +210,7 @@ async def handle_event(event):
     try:
         if isinstance(event, FollowEvent):
             if isinstance(event.source, UserSource) and event.source.user_id:
-                reply = await _diary_reply(event.source.user_id, WELCOME, SUMMARY)
+                reply = await _diary_reply(event.source.user_id, WELCOME)
             else:
                 reply = _reply(WELCOME, CONNECT, SUMMARY, CREATE_PROFILE)
         elif isinstance(event, (MessageEvent, PostbackEvent)):
@@ -238,14 +246,12 @@ async def handle_event(event):
                 else:
                     text = ("Already in your GinDee diary." if result.get("already_logged")
                             else "✅ Added to your GinDee diary.")
-                    reply = await _diary_reply(event.source.user_id, text, SUMMARY)
+                    reply = await _diary_reply(event.source.user_id, text)
         else:
             return
     except Exception as exc:
         logger.warning("LINE meal processing failed (%s)", type(exc).__name__)
         reply = _reply("GinDee couldn't complete that request. Please try again.")
     if isinstance(event.source, UserSource) and event.source.user_id:
-        items = reply.quick_reply.items if reply.quick_reply else []
-        if all(item.action.label != OPEN.label for item in items):
-            reply.quick_reply = QuickReply(items=[*items, QuickReplyItem(action=OPEN)])
+        _with_diary_shortcuts(reply)
     await run_in_threadpool(line_client.safe_reply, reply_token, [reply])

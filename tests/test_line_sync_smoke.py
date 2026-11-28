@@ -101,8 +101,15 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     pushes = []
     monkeypatch.setattr(line_client, "safe_reply", lambda token, messages: replies.extend(messages))
 
+    def assert_diary_shortcuts(message):
+        labels = [item.action.label for item in message.quick_reply.items]
+        assert labels.count("Today's summary") == 1
+        assert labels.count("Open GinDee") == 1
+
     def reject_push(user_id, messages):
-        pushes.extend((user_id, message.text) for message in messages)
+        for message in messages:
+            assert_diary_shortcuts(message)
+            pushes.append((user_id, message.text))
         return False  # The actual reply must work even when the acknowledgement cannot be sent.
 
     monkeypatch.setattr(line_client, "safe_push", reject_push)
@@ -137,6 +144,7 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
         }).status_code == 200
         expected_push = [(event["source"]["userId"], "Fetching...")] if expect_fetching else []
         assert pushes[pushed_before:] == expected_push
+        assert_diary_shortcuts(replies[-1])
         return replies[-1]
 
     assert client.post("/callback", content=b"{}", headers={"X-Line-Signature": "bad"}).status_code == 401
