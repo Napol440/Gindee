@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -10,6 +11,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import config, db, line_client, llm
+from app.features import line_meals
 from app.main import app
 from app.web import line_sync
 
@@ -110,7 +112,7 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     monkeypatch.setattr(line_sync.api, "estimate_text", estimate)
     monkeypatch.setattr(line_sync.api, "scan_food", scan)
 
-    def callback(event_type, **fields):
+    def callback(event_type, *, expect_fetching=False, **fields):
         event = {
             "type": event_type, "source": {"type": "user", "userId": UID},
             "timestamp": 1700000000000, "mode": "active", "replyToken": "reply",
@@ -124,7 +126,7 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
         assert client.post("/callback", content=body, headers={
             "X-Line-Signature": base64.b64encode(signature.digest()).decode(),
         }).status_code == 200
-        expected_push = [(event["source"]["userId"], "Fetching...")] if event_type == "message" else []
+        expected_push = [(event["source"]["userId"], "Fetching...")] if expect_fetching else []
         assert pushes[pushed_before:] == expected_push
         return replies[-1]
 
@@ -138,6 +140,8 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
 
     help_reply = callback("message", message={"type": "text", "id": "100", "text": "Help"})
     assert help_reply.text == welcome.text
+    slash_help = callback("message", message={"type": "text", "id": "119", "text": "/help"})
+    assert slash_help.text == welcome.text
     connect = callback("message", message={"type": "text", "id": "101", "text": "Connect GinDee"})
     uri = connect.quick_reply.items[0].action.uri
     assert uri.startswith("https://gindee.test/#line-link=")
@@ -164,6 +168,35 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     estimate_reply = callback("message", message={"type": "text", "id": "102", "text": "Pad Thai"})
     assert estimate_reply.text.startswith("KinDee Estimate\nPad Thai")
     assert estimate_reply.text.endswith("\n\nTip: " + website_tip)
+
+    async def slow_nonfood(*args):
+        await asyncio.sleep(0.08)
+        return {"is_food": False, "items": []}
+
+    with monkeypatch.context() as slow:
+        slow.setattr(line_meals, "FETCHING_DELAY", 0.02)
+        slow.setattr(line_sync.api, "estimate_text", slow_nonfood)
+        nonfood_reply = callback("message", message={"type": "text", "id": "124", "text": "Hello there"})
+        assert "couldn't identify a meal" in nonfood_reply.text
+        unknown = callback("message", message={"type": "text", "id": "122", "text": "/unknown"})
+        assert "recognize that command" in unknown.text
+
+    coach = line_sync.api.coach
+
+    async def slow_coach(*args):
+        await asyncio.sleep(0.08)
+        return await coach(*args)
+
+    with monkeypatch.context() as slow:
+        slow.setattr(line_meals, "FETCHING_DELAY", 0.02)
+        slow.setattr(line_sync.api, "coach", slow_coach)
+        slow_reply = callback("message", expect_fetching=True,
+                              message={"type": "text", "id": "120", "text": "Pad Thai"})
+        assert slow_reply.text.endswith("\n\nTip: " + website_tip)
+        slow_photo_reply = callback("message", expect_fetching=True, message={
+            "type": "image", "id": "121", "contentProvider": {"type": "line"},
+        })
+        assert slow_photo_reply.text.endswith("\n\nTip: " + website_tip)
     assert client.get("/api/day").json()["entries"] == []
     log_action = estimate_reply.quick_reply.items[0].action.data
     assert "Added" in callback("postback", postback={"data": log_action}).text
