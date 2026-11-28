@@ -1827,7 +1827,7 @@ function vSettings() {
     '<div class="card c12 pad-lg"><div class="row" style="margin-bottom:18px"><div class="ic">' + ic('heart') + '</div><div><h3>' + t('conditions') + '</h3><div class="tiny">' + t('conditions_sub') + '</div></div></div>' +
     '<div class="row wrapx" style="gap:9px">' + conds.map(function (c) { var on = pr.conditions.indexOf(c) >= 0; return '<button class="chip" data-act="cond" data-v="' + c + '" aria-pressed="' + on + '">' + (on ? ic('check', 13) : '') + t('c_' + c) + '</button>'; }).join('') + '</div></div>' +
 
-    '<div class="card w c6 pad-lg"><div class="row" style="margin-bottom:18px"><div class="ic">' + ic('target') + '</div><h3>' + t('your_targets') + '</h3></div>' +
+    '<div class="card w c12 pad-lg"><div class="row" style="margin-bottom:18px"><div class="ic">' + ic('target') + '</div><h3>' + t('your_targets') + '</h3></div>' +
     [[t('daily_target'), nf(tg.kcal) + ' kcal'], [t('maintenance'), nf(tg.maintenance) + ' kcal'], [t('safety_floor'), nf(tg.floor) + ' kcal'], [t('protein') + ' / ' + t('carbs') + ' / ' + t('fat'), tg.protein_g + ' / ' + tg.carbs_g + ' / ' + tg.fat_g + ' g']]
       .map(function (r) { return '<div class="between trow" style="padding:10px 0"><span class="cap">' + r[0] + '</span><span class="num" style="font-weight:500">' + r[1] + '</span></div>'; }).join('') +
     (!pr.premium ? '<a class="locked" href="#/premium" style="margin-top:12px">' + ic('lock', 14) + '<span class="grow">' + t('protein_goal') + ' \u00b7 ' + t('premium') + '</span><span class="link">' + t('see_premium') + ic('chev', 13) + '</span></a>' :
