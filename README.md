@@ -129,7 +129,7 @@ checks the LINE token, opens (or reuses) an ngrok tunnel, sets the channel's web
 python scripts/create_rich_menu.py
 ```
 
-Creates a 2500×843 4-column menu (idempotent — replaces any previous menu with the same name) and sets it as default. On Render, `LINE_RICH_MENU_AUTO_CREATE=true` runs a safe create-if-missing check at service startup using the configured `LINE_CHANNEL_ACCESS_TOKEN`, so a paid Shell is not required.
+Uploads `data/richmenu.jpg` (2500×1686) with one full-width top action and three bottom actions. The file must be 1 MB or smaller. On Render, `LINE_RICH_MENU_AUTO_CREATE=true` runs a safe create-if-missing check at service startup using the configured `LINE_CHANNEL_ACCESS_TOKEN`, so a paid Shell is not required.
 
 ### Video verification (optional)
 

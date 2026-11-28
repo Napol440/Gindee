@@ -52,9 +52,9 @@ EXERCISE_STATE_TTL_SECONDS = 900       # 15 minutes
 DETAILS_STATE_TTL_SECONDS = 900        # 15 minutes
 
 # Rich menu
-RICH_MENU_NAME = "gindee-main-menu-v2"
+RICH_MENU_NAME = "gindee-main-menu-v3"
 
 # Web app users are namespaced so LINE pushes never target them.
 WEB_USER_PREFIX = "web:"
 RICH_MENU_WIDTH = 2500
-RICH_MENU_HEIGHT = 843
+RICH_MENU_HEIGHT = 1686
