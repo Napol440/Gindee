@@ -36,7 +36,9 @@ Code: `app/web/api.py` (JSON API under `/api`), `app/web/exercise.py` (exercise 
 
 Medicine reminders remain in the LINE bot only; the web app doesn't show them.
 
-**Identity:** the browser generates an id stored in `localStorage` and sends it as `X-Gindee-User`. This is device-level identity for a prototype, **not authentication** — add real auth before exposing it publicly. Web users are stored as `web:<id>` and never receive LINE pushes.
+**Web sign-in:** the web app supports username/password accounts and sign-in through the existing LINE chat-link flow. Passwords are PBKDF2-hashed, and the server issues opaque, HTTP-only session cookies. Existing device data is retained when a user creates an account on that same browser. A LINE sign-in link is single-use and expires after five minutes; using it signs the browser in as that LINE user, sharing the bot's diary. Web-only accounts do not receive LINE pushes.
+
+The **Continue with LINE** button uses the existing chat-link flow: open the Gindee Official Account, send `Connect GinDee`, then open the bot's five-minute one-time link. That links the current browser session to the same LINE user and diary the bot uses. Set `LINE_BOT_URL` to the Official Account chat URL to show an **Open LINE chat** link in the sign-in instructions. No separate LINE Login channel is required.
 
 ### Deploy the complete app on Render
 
@@ -44,8 +46,8 @@ The repository includes `render.yaml` for deploying the web app and FastAPI back
 
 1. Push this repository, including `render.yaml`, to GitHub.
 2. In Render, choose **New → Blueprint**, connect the GitHub repository, and apply the Blueprint.
-3. Enter `OPENAI_API_KEY` when Render prompts for it. Add `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN` in the service's environment settings if you want the LINE bot enabled.
-4. Once Render provides the public service URL, set `GINDEE_BASE_URL` to that URL if you use the LINE bot's connect links. Set the LINE webhook to `https://<your-service>.onrender.com/webhook`.
+3. Enter `OPENAI_API_KEY` when Render prompts for it. Add `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN` if you want LINE chat and its sign-in link enabled.
+4. Once Render provides the public service URL, set `GINDEE_BASE_URL` to that URL so the bot can create working sign-in links. Optionally set `LINE_BOT_URL` to the official account chat URL. Set the LINE webhook to `https://<your-service>.onrender.com/webhook`.
 
 The service listens on Render's `$PORT` and exposes `/healthz` as its health check. Keep it as one instance: the app uses SQLite and runs its reminder scheduler inside the web process. Free Render services spin down after 15 minutes without traffic and can take about a minute to wake up. Render requires a paid service for persistent disks; its free Postgres database expires after 30 days. OpenAI API usage is billed separately by OpenAI.
 

@@ -308,6 +308,81 @@ def open_log(event, params: dict) -> None:
     _reply_today(event, user_id, profile)
 
 
+def change_details(event, params: dict) -> None:
+    """Offer profile fields that can be changed from the LINE menu."""
+    user_id = event.source.user_id
+    if _get_profile(user_id) is None:
+        _start_onboarding(event, user_id)
+        return
+    th = db.get_lang(user_id) == "th"
+    text = "ต้องการแก้ไขข้อมูลส่วนไหนคะ?" if th else "Which detail would you like to change?"
+    quick = QuickReply(items=[
+        QuickReplyItem(action=PostbackAction(
+            label="ระดับกิจกรรม" if th else "Activity level",
+            data="action=details_activity_options")),
+        QuickReplyItem(action=PostbackAction(
+            label="เป้าหมายแคลอรี" if th else "Calorie target",
+            data="action=log_edit_target")),
+    ])
+    from app.line_client import safe_reply
+    safe_reply(event.reply_token, [TextMessage(text=text, quick_reply=quick)])
+
+
+def details_activity_options(event, params: dict) -> None:
+    """Show the same activity choices used during profile setup."""
+    if _get_profile(event.source.user_id) is None:
+        _start_onboarding(event, event.source.user_id)
+        return
+    th = db.get_lang(event.source.user_id) == "th"
+    text = ("กิจกรรมในแต่ละวันของคุณเป็นแบบไหนคะ?" if th else
+            "How active are you day-to-day?")
+    labels = ([ ("นั่งทำงานเป็นส่วนใหญ่", "sedentary"),
+                ("ออกกำลังกายเบาๆ", "light"),
+                ("ออกกำลังกายปานกลาง", "moderate"),
+                ("ออกกำลังกายหนัก", "active") ] if th else
+              [("Mostly sitting", "sedentary"),
+               ("Light exercise", "light"),
+               ("Moderate exercise", "moderate"),
+               ("Very active", "active")])
+    quick = QuickReply(items=[QuickReplyItem(action=PostbackAction(
+        label=label, data=f"action=details_set_activity&v={value}"))
+        for label, value in labels])
+    from app.line_client import safe_reply
+    safe_reply(event.reply_token, [TextMessage(text=text, quick_reply=quick)])
+
+
+def details_set_activity(event, params: dict) -> None:
+    """Save the selected activity level and recheck the existing calorie target."""
+    user_id = event.source.user_id
+    profile = _get_profile(user_id)
+    if profile is None:
+        _start_onboarding(event, user_id)
+        return
+    activity = params.get("v", "")
+    if activity not in ACTIVITY_MULTIPLIERS:
+        return
+    maintenance = maintenance_calories(
+        profile["sex"], profile["age"], profile["height_cm"],
+        profile["weight_kg"], activity)
+    target = clamp_target(profile["daily_target_kcal"], profile["sex"], maintenance)
+    with db.db() as conn:
+        conn.execute(
+            "UPDATE user_profile SET activity_level = ?, daily_target_kcal = ?, updated_at = ? "
+            "WHERE user_id = ?",
+            (activity, round(target), int(time.time()), user_id),
+        )
+    th = db.get_lang(user_id) == "th"
+    names = ({"sedentary": "นั่งทำงานเป็นส่วนใหญ่", "light": "ออกกำลังกายเบาๆ",
+              "moderate": "ออกกำลังกายปานกลาง", "active": "ออกกำลังกายหนัก"}
+             if th else
+             {"sedentary": "Mostly sitting", "light": "Light exercise",
+              "moderate": "Moderate exercise", "active": "Very active"})
+    text = (f"อัปเดตกิจกรรมแล้ว ✅ {names[activity]}\nเป้าหมายแคลอรี: {round(target):,} kcal/วัน"
+            if th else
+            f"Activity updated ✅ {names[activity]}\nDaily calorie target: {round(target):,} kcal")
+    line_client_reply(event, text)
+
+
 def _start_onboarding(event, user_id: str) -> None:
     lang = db.get_lang(user_id)
     db.set_state(user_id, STATE_LOG_ONBOARDING,
@@ -699,7 +774,7 @@ def _reply_today(event, user_id: str, profile: dict) -> None:
 
 
 def week_view(event, params: dict) -> None:
-    """Card carousel: 7 day-cards (4 past + today + 2 upcoming) + summary."""
+    """Card carousel: weekly food, movement and medicine summary by day."""
     user_id = event.source.user_id
     profile, tz = _profile_or_default(user_id)
     if profile is None:
@@ -716,12 +791,16 @@ def week_view(event, params: dict) -> None:
     day_totals = group_by_local_day(entries, tz)
     doses = _fetch_doses(user_id, start_iso, end_iso)
     doses_by_day = group_doses_by_local_day(doses, tz)
+    from app.web.exercise import daily_burned
+    exercise_by_day = daily_burned(user_id, days[0], min(days[-1], today), tz)
     target = float(profile["daily_target_kcal"])
 
     # Weekly summary stats (food over past+today only; meds over full window).
     past_and_today = [d for d in days if d <= today]
     food_kcals = [day_totals.get(d, 0.0) for d in past_and_today]
     avg_food = sum(food_kcals) / len(past_and_today) if past_and_today else 0.0
+    exercise_minutes = sum(v["minutes"] for v in exercise_by_day.values())
+    exercise_kcal = sum(v["kcal"] for v in exercise_by_day.values())
     balance = avg_food - target
     med_counts = med_day_counts(doses)
     taken, missed = med_counts["taken"], med_counts["missed"]
@@ -750,12 +829,18 @@ def week_view(event, params: dict) -> None:
         else:
             food_line = ("🍚 ยังไม่บันทึก" if th else "🍚 no meals yet")
         med_line = "💊 " + med_status_text(counts, th)
+        movement = exercise_by_day.get(d, {"minutes": 0, "kcal": 0})
+        move_line = (f"🏃 {round(movement['minutes'])} นาที · {round(movement['kcal'])} kcal"
+                     if th else
+                     f"🏃 {round(movement['minutes'])} min · {round(movement['kcal'])} kcal")
         med_kwargs: dict = {"text": med_line, "size": "sm", "margin": "sm"}
         if counts["total"] == 0:
             med_kwargs["color"] = "#888888"
         body = [
             FlexText(text=title, weight="bold", size="md", wrap=True),
             FlexText(text=food_line, size="sm", margin="sm"),
+            FlexText(text=move_line, size="sm", margin="sm",
+                     color="#0C9348" if movement["minutes"] else "#86918A"),
             FlexText(**med_kwargs),
         ]
         if not is_future and target:
@@ -767,7 +852,8 @@ def week_view(event, params: dict) -> None:
             action=PostbackAction(
                 label=("ดูวันนั้น →" if th else "View day →"),
                 data=f"action=log_day&d={d.isoformat()}")))
-        return FlexBubble(body=FlexBox(layout="vertical", contents=body))
+        return FlexBubble(body=FlexBox(layout="vertical", contents=body),
+                          styles={"body": {"backgroundColor": "#E2F7E8" if is_today else "#FFFFFF"}})
 
     summary_body = [
         FlexText(text=("📊 สรุปสัปดาห์" if th else "📊 Weekly summary"),
@@ -778,6 +864,10 @@ def week_view(event, params: dict) -> None:
         FlexText(text=(f"เป้าหมาย: {round(target):,} kcal"
                        if th else f"Target: {round(target):,} kcal"),
                  size="sm", margin="sm"),
+        FlexText(text=(f"🏃 ออกกำลังกาย {exercise_minutes} นาที · {exercise_kcal:,} kcal"
+                       if th else
+                       f"🏃 Exercise: {exercise_minutes} min · {exercise_kcal:,} kcal"),
+                 size="sm", margin="sm", color="#0C9348"),
         FlexText(text=_balance_text(balance, lang), size="sm", margin="sm"),
         _gap(),
         FlexText(text=(f"💊 กินแล้ว {taken} · พลาด {missed} · รอ {upcoming}"

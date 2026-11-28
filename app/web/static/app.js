@@ -18,18 +18,18 @@ function uuid() {
     var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
   });
 }
-var USER = store('gindee.uid');
-if (!USER) { USER = uuid(); store('gindee.uid', USER); }
+var DEVICE_ID = store('gindee.uid');
+if (!DEVICE_ID) { DEVICE_ID = uuid(); store('gindee.uid', DEVICE_ID); }
 
 /* ------------------------------------------------------------------ *
  * API
  * ------------------------------------------------------------------ */
 function api(path, opts) {
   opts = opts || {};
-  var headers = { 'X-Gindee-User': USER };
+  var headers = {};
   var body = opts.body;
   if (body && !(body instanceof FormData)) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
-  return fetch('/api' + path, { method: opts.method || 'GET', headers: headers, body: body })
+  return fetch('/api' + path, { method: opts.method || 'GET', headers: headers, body: body, credentials: 'same-origin' })
     .then(function (r) {
       return r.text().then(function (txt) {
         var data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
@@ -37,7 +37,7 @@ function api(path, opts) {
           var err = new Error('HTTP ' + r.status);
           err.status = r.status;
           err.detail = data && data.detail;
-          if (err.detail === 'line_session_expired' && S.me && S.me.line_connected) location.reload();
+          if ((err.detail === 'line_session_expired' || err.detail === 'auth_session_expired') && S.me) location.reload();
           throw err;
         }
         return data;
@@ -50,6 +50,15 @@ function api(path, opts) {
  * ------------------------------------------------------------------ */
 var T = {
   en: {
+    auth_title: 'Welcome to Gindee', auth_sub: 'Sign in to keep your meals and progress saved across devices.',
+    auth_username: 'Username', auth_password: 'Password', auth_signin: 'Sign in', auth_create: 'Create account',
+    auth_new: 'New to Gindee?', auth_have: 'Already have an account?', auth_switch_create: 'Create an account',
+    auth_switch_login: 'Sign in', auth_or: 'or', auth_line_help: 'Open your Gindee LINE chat and send “Connect GinDee”. The bot will reply with a one-time sign-in link. Open that link to finish signing in.',
+    auth_line_command: 'Send this message in the chat:', auth_open_line: 'Open LINE chat',
+    auth_error_taken: 'That username is already in use.', auth_error_invalid: 'Username or password is incorrect.',
+    auth_error_password: 'Use a password with at least 10 characters.',
+    auth_error_limited: 'Too many attempts. Try again in 15 minutes.', auth_password_note: 'Password reset is not available yet. Keep your password somewhere safe.',
+    auth_signout: 'Sign out', account: 'Account',
     line_signin: 'Continue with LINE', line_connected: 'Connected',
     line_signin_help: 'Open the shared diary for your LINE account.',
     line_connecting: 'Connecting to LINE…', line_retry: 'Couldn’t sign in. Please try again.',
@@ -268,6 +277,15 @@ var T = {
     of_target: 'of target'
   },
   th: {
+    auth_title: 'ยินดีต้อนรับสู่ Gindee', auth_sub: 'เข้าสู่ระบบเพื่อบันทึกมื้ออาหารและความคืบหน้าไว้ใช้ได้ทุกอุปกรณ์',
+    auth_username: 'ชื่อผู้ใช้', auth_password: 'รหัสผ่าน', auth_signin: 'เข้าสู่ระบบ', auth_create: 'สร้างบัญชี',
+    auth_new: 'ยังไม่เคยใช้ Gindee?', auth_have: 'มีบัญชีแล้ว?', auth_switch_create: 'สร้างบัญชี',
+    auth_switch_login: 'เข้าสู่ระบบ', auth_or: 'หรือ', auth_line_help: 'เปิดแชต LINE ของ Gindee แล้วส่ง “Connect GinDee” บอตจะส่งลิงก์เข้าสู่ระบบแบบใช้ครั้งเดียวให้ กดลิงก์นั้นเพื่อเข้าสู่ระบบ',
+    auth_line_command: 'ส่งข้อความนี้ในแชต:', auth_open_line: 'เปิดแชต LINE',
+    auth_error_taken: 'มีชื่อผู้ใช้นี้แล้ว', auth_error_invalid: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
+    auth_error_password: 'รหัสผ่านต้องมีอย่างน้อย 10 ตัวอักษร',
+    auth_error_limited: 'ลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 15 นาที', auth_password_note: 'ยังไม่สามารถรีเซ็ตรหัสผ่านได้ โปรดเก็บรหัสผ่านไว้ในที่ปลอดภัย',
+    auth_signout: 'ออกจากระบบ', account: 'บัญชี',
     line_signin: 'เข้าสู่ระบบด้วย LINE', line_connected: 'เชื่อมต่อแล้ว',
     line_signin_help: 'เปิดไดอารี่อาหารสำหรับบัญชี LINE ของคุณ',
     line_connecting: 'กำลังเชื่อมต่อ LINE…', line_retry: 'เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง',
@@ -781,7 +799,7 @@ function skeleton() {
 var S = {
   lang: store('gindee.lang') || ((navigator.language || '').indexOf('th') === 0 ? 'th' : 'en'),
   theme: store('gindee.theme') || 'system',
-  view: 'today', me: null, day: null, dayDate: null, hist: null, histDays: 7, macro: 'all', macroDate: null, weights: null, meds: null,
+  view: 'today', me: null, account: null, day: null, dayDate: null, hist: null, histDays: 7, macro: 'all', macroDate: null, weights: null, meds: null,
   scan: { stage: 'idle', items: [], photo: null, date: null, slot: guessSlot(), confidence: null, notes: '', q: '', results: null, err: '' },
   ex: null, exDays: 7, exForm: null, plan: null, planStart: null, pAdd: null, pTarget: null, modal: null, onb: null, busy: false
 };
@@ -1783,6 +1801,8 @@ function vSettings() {
   var conds = ['vegetarian', 'halal', 'no_pork', 'high_protein', 'low_sugar', 'low_sodium', 'diabetes_friendly', 'kidney_friendly'];
   return '<div class="view">' + sectionHead(t('settings'), esc(pr.display_name || 'Gindee'), '') +
     '<div class="wrap"><div class="grid">' +
+    '<div class="card c12 pad-lg between wrapx"><div><h3>' + t('account') + '</h3><div class="cap">' + esc(S.account && S.account.username || (me.line_connected ? 'LINE' : 'Gindee')) + '</div></div>' +
+    '<button class="btn sm ghost" data-act="auth-signout">' + t('auth_signout') + '</button></div>' +
     '<div class="card c12 pad-lg between wrapx"><div class="row"><span class="ic">' + ic('link') + '</span><div><h3>LINE</h3>' +
     (me.line_connected
       ? '<div class="cap">' + ic('check', 14) + ' ' + t('line_connected') + '</div></div></div>' +
@@ -2296,7 +2316,7 @@ document.addEventListener('click', function (e) {
     case 'dodelete':
       api('/me', { method: 'DELETE' }).then(function () {
         closeModal(); toast(t('deleted'));
-        USER = uuid(); store('gindee.uid', USER);
+        DEVICE_ID = uuid(); store('gindee.uid', DEVICE_ID);
         S.today = S.dayView = S.hist = S.weights = S.ex = S.plan = null; S.planStart = null;
         return loadMe();
       }).then(function () { location.hash = '#/today'; render(true); }).catch(function (err) { toast(errMsg(err), true); });
@@ -2327,6 +2347,56 @@ function allergyChips(act, selected) {
     var on = selected.indexOf(a) >= 0;
     return '<button type="button" class="chip" data-act="' + act + '" data-v="' + a + '" aria-pressed="' + on + '">' + (on ? ic('check', 13) : '') + t('al_' + a) + '</button>';
   }).join('') + '</div>';
+}
+
+function renderAuth(lineBotUrl) {
+  document.body.classList.add('auth-locked');
+  var view = document.getElementById('view');
+  var creating = false;
+  var text = { error: '' };
+  function paint() {
+    view.innerHTML = '<div class="auth-shell"><section class="card auth-card">' +
+      '<div class="auth-mark"><span class="logo" aria-hidden="true"></span></div>' +
+      '<h1>' + t('auth_title') + '</h1><p class="auth-sub">' + t('auth_sub') + '</p>' +
+      '<form id="auth-form" class="auth-form" autocomplete="on">' +
+      '<label>' + t('auth_username') + '<input class="input" name="username" required minlength="3" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9._-]+"></label>' +
+      '<label>' + t('auth_password') + '<input class="input" name="password" required minlength="10" maxlength="128" type="password" autocomplete="' + (creating ? 'new-password' : 'current-password') + '"></label>' +
+      '<button class="btn auth-submit" type="submit">' + (creating ? t('auth_create') : t('auth_signin')) + '</button></form>' +
+      '<p class="auth-error" id="auth-error" role="status">' + esc(text.error) + '</p>' +
+      '<p class="auth-switch">' + (creating ? t('auth_have') : t('auth_new')) + ' <button class="link-btn" type="button" id="auth-switch">' + (creating ? t('auth_switch_login') : t('auth_switch_create')) + '</button></p>' +
+      '<div class="auth-divider"><span>' + t('auth_or') + '</span></div>' +
+      '<button class="btn line-primary auth-line" id="auth-line" type="button">' + t('line_signin') + '</button>' +
+      '<div class="auth-line-help" id="auth-line-help" hidden><p>' + t('auth_line_help') + '</p><div class="auth-command"><span>' + t('auth_line_command') + '</span><code>Connect GinDee</code></div>' +
+      (lineBotUrl ? '<a class="btn sm ghost auth-open-line" href="' + esc(lineBotUrl) + '" target="_blank" rel="noopener noreferrer">' + t('auth_open_line') + '</a>' : '') + '</div>' +
+      '<p class="auth-note">' + t('auth_password_note') + '</p>' +
+      '</section></div>';
+    document.getElementById('auth-switch').addEventListener('click', function () { creating = !creating; text.error = ''; paint(); });
+    document.getElementById('auth-line').addEventListener('click', function () {
+      var help = document.getElementById('auth-line-help'); help.hidden = !help.hidden;
+    });
+    document.getElementById('auth-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var form = e.currentTarget, data = new FormData(form);
+      var body = { username: String(data.get('username') || '').trim(), password: String(data.get('password') || '') };
+      if (creating) body.device_id = DEVICE_ID;
+      var submit = form.querySelector('button[type="submit"]'), error = document.getElementById('auth-error');
+      submit.disabled = true; error.textContent = '';
+      api(creating ? '/auth/register' : '/auth/login', { method: 'POST', body: body })
+        .then(function (account) {
+          S.account = account; document.body.classList.remove('auth-locked');
+          return loadMe().then(route);
+        }).catch(function (err) {
+          var detail = err && err.detail;
+          error.textContent = detail === 'username_taken' ? t('auth_error_taken') :
+            detail === 'invalid_credentials' ? t('auth_error_invalid') :
+            detail === 'too_many_login_attempts' ? t('auth_error_limited') :
+            detail === 'password_too_short' ? t('auth_error_password') :
+            detail && typeof detail === 'string' && detail.indexOf('password') >= 0 ? t('auth_error_password') : t('err_generic');
+          submit.disabled = false;
+        });
+    });
+  }
+  paint();
 }
 function syncOnb() {
   var f = document.getElementById('profileform'); if (!f || !S.onb) return;
@@ -2468,10 +2538,19 @@ document.addEventListener('keydown', function (e) {
 });
 
 document.addEventListener('click', function (e) {
+  var accountButton = e.target.closest('[data-act="auth-signout"]');
+  if (accountButton) {
+    accountButton.disabled = true;
+    api('/auth/logout', { method: 'POST' }).then(function () {
+      location.replace(location.pathname);
+    }).catch(function (err) { accountButton.disabled = false; toast(errMsg(err), true); });
+    return;
+  }
   var button = e.target.closest('[data-act="line-signout"]');
   if (!button) return;
   button.disabled = true;
-  api('/line/session', { method: 'DELETE' }).then(function () {
+  var isLineLogin = S.account && S.account.line_connected;
+  api(isLineLogin ? '/auth/logout' : '/line/session', { method: isLineLogin ? 'POST' : 'DELETE' }).then(function () {
     location.replace(location.pathname);
   }).catch(function (err) { button.disabled = false; toast(errMsg(err), true); });
 });
@@ -2519,10 +2598,15 @@ if (lineLink) {
       });
   });
 } else {
-  loadMe().then(route).catch(function (err) {
-    if (err.detail === 'line_session_expired') {
-      api('/line/session', { method: 'DELETE' }).then(function () { location.reload(); })
-        .catch(function (error) { toast(errMsg(error), true); });
+  api('/auth/me').then(function (account) {
+    S.account = account; document.body.classList.remove('auth-locked');
+    return loadMe().then(route);
+  }).catch(function (err) {
+    if (err.status === 401) {
+      api('/auth/config').then(function (cfg) {
+        if (new URLSearchParams(location.search).get('auth_error')) history.replaceState(null, '', location.pathname + location.hash);
+        renderAuth(cfg.line_bot_url || '');
+      }).catch(function () { renderAuth(''); });
       return;
     }
     document.getElementById('view').innerHTML = '<div class="wrap">' +

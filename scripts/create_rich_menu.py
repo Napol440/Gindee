@@ -1,4 +1,4 @@
-"""Create/replace the main rich menu (2500x843, 4 columns of 625px).
+"""Create/replace the main rich menu (2500x843, four fitness actions).
 
 Idempotent: deletes any existing rich menu with RICH_MENU_NAME first, then
 creates a new one, uploads the image, and sets it as the default menu.
@@ -18,20 +18,20 @@ from app import line_client
 from app.constants import RICH_MENU_HEIGHT, RICH_MENU_NAME, RICH_MENU_WIDTH
 from linebot.v3.messaging import PostbackAction, RichMenuRequest
 
-COL_W = RICH_MENU_WIDTH // 4  # 625
+COL_W = RICH_MENU_WIDTH // 4
 COL_H = RICH_MENU_HEIGHT      # 843
 
 # (label_th, label_en, postback data) — order matches rich menu AREAS.
 AREAS = [
-    ("สแกนอาหาร", "Food Scan", "action=food_scan"),
-    ("บันทึกอาหาร", "My Food Log", "action=log_open"),
-    ("สแกนยา", "Scan Medicine", "action=med_scan"),
-    ("ยาของฉัน", "My Medicines", "action=med_list"),
+    ("บันทึกอาหาร", "Log Food", "action=log_food"),
+    ("บันทึกการออกกำลังกาย", "Log Exercise", "action=log_exercise"),
+    ("สรุปรายสัปดาห์", "Weekly Summary", "action=log_week"),
+    ("แก้ไขข้อมูล", "Change Details", "action=change_details"),
 ]
 
-BG = (36, 41, 51)
-FG = (255, 255, 255)
-ACCENT = (59, 130, 246)
+BG = (242, 245, 241)
+FG = (13, 35, 22)
+ACCENT = (16, 164, 82)
 
 
 def _font(size: int):
@@ -52,25 +52,31 @@ def _font(size: int):
 def build_image(path: str) -> None:
     img = Image.new("RGB", (RICH_MENU_WIDTH, RICH_MENU_HEIGHT), BG)
     draw = ImageDraw.Draw(img)
-    font_big = _font(52)
+    font_big = _font(46)
     font_small = _font(34)
+    colors = [(226, 247, 232), (238, 234, 255), (255, 238, 220), (227, 240, 255)]
+    icons = ["FOOD", "MOVE", "WEEK", "EDIT"]
 
     for i, (th, en, _data) in enumerate(AREAS):
         x0 = i * COL_W
         cx = x0 + COL_W // 2
-        # Divider line between columns.
-        if i > 0:
-            draw.line([(x0, 40), (x0, COL_H - 40)], fill=(70, 78, 92), width=3)
-        # Accent bar on top of each cell.
-        draw.rectangle([x0 + 40, 70, x0 + COL_W - 40, 82], fill=ACCENT)
+        cell_w = COL_W
+        draw.rounded_rectangle([x0 + 24, 24, x0 + cell_w - 24, COL_H - 24], radius=54,
+                               fill=colors[i])
+        # Brand green capsule and simple category label.
+        draw.rounded_rectangle([x0 + 62, 68, x0 + 226, 128], radius=30, fill=(16, 164, 82))
+        draw.text((x0 + 88, 78), icons[i], font=_font(27), fill=(255, 255, 255))
+        # Minimal decorative motif inspired by the website's bento cards.
+        draw.ellipse([x0 + cell_w - 190, 70, x0 + cell_w - 80, 180], fill=(255, 255, 255))
+        draw.ellipse([x0 + cell_w - 158, 102, x0 + cell_w - 112, 148], fill=ACCENT)
         # Thai label (primary).
         bb = draw.textbbox((0, 0), th, font=font_big)
-        draw.text((cx - (bb[2] - bb[0]) // 2, COL_H // 2 - 70), th,
+        draw.text((cx - (bb[2] - bb[0]) // 2, COL_H // 2 - 64), th,
                   font=font_big, fill=FG)
         # English label (secondary).
         bb2 = draw.textbbox((0, 0), en, font=font_small)
-        draw.text((cx - (bb2[2] - bb2[0]) // 2, COL_H // 2 + 10), en,
-                  font=font_small, fill=(180, 188, 204))
+        draw.text((cx - (bb2[2] - bb2[0]) // 2, COL_H // 2 + 16), en,
+                  font=font_small, fill=(76, 98, 82))
 
     img.save(path, "PNG")
 

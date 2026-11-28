@@ -1,9 +1,8 @@
 """Gindee web API: JSON endpoints for the browser app.
 
 Shares the database, nutrition table, LLM helpers and safety rules with the
-LINE bot. A verified LINE session uses the same user ID as the bot.
-Guests use a separate device ID from the ``X-Gindee-User`` header
-under the ``web:`` namespace.
+LINE bot. Authenticated web and LINE sessions map requests to a server-verified
+user ID; clients cannot choose a user ID with a request header.
 """
 
 import json
@@ -13,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Cookie, Depends, File, Header, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Cookie, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field, field_validator
 from rapidfuzz import fuzz, process
 
@@ -46,8 +45,14 @@ _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 # ---------------------------------------------------------------------------
 
 
-def current_user(x_gindee_user: str = Header(default=""),
+def current_user(gindee_auth_session: Optional[str] = Cookie(default=None),
                  gindee_line_session: Optional[str] = Cookie(default=None)) -> str:
+    if gindee_auth_session:
+        from app.web.auth import session_user
+
+        user_id = session_user(gindee_auth_session)
+        if user_id:
+            return user_id
     if gindee_line_session:
         from app.web.line_sync import session_user
 
@@ -55,9 +60,7 @@ def current_user(x_gindee_user: str = Header(default=""),
         if user_id:
             return user_id
         raise HTTPException(401, "line_session_expired")
-    if not _USER_RE.match(x_gindee_user or ""):
-        raise HTTPException(401, "missing_or_invalid_user")
-    return WEB_USER_PREFIX + x_gindee_user
+    raise HTTPException(401, "authentication_required")
 
 
 def _now() -> datetime:

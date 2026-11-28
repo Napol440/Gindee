@@ -8,10 +8,11 @@ import time
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Cookie, Depends, File, Header, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Cookie, Depends, File, Header, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field, ValidationError
 
 from app import db
+from app.config import settings
 from app.web import api
 
 router = APIRouter(prefix="/api")
@@ -75,7 +76,7 @@ class LinkIn(BaseModel):
 
 
 @router.post("/line/session")
-def sign_in(body: LinkIn, response: Response) -> dict:
+def sign_in(body: LinkIn, request: Request, response: Response) -> dict:
     now = int(time.time())
     session = secrets.token_urlsafe(32)
     with db.db() as conn:
@@ -88,17 +89,22 @@ def sign_in(body: LinkIn, response: Response) -> dict:
         conn.execute("DELETE FROM line_web_session WHERE expires <= ?", (now,))
         conn.execute("INSERT INTO line_web_session VALUES (?, ?, ?)",
                      (_digest(session), row["user_id"], now + SESSION_TTL))
-    response.set_cookie(COOKIE, session, max_age=SESSION_TTL, secure=True, httponly=True,
+    secure = (request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+              or settings.gindee_base_url.lower().startswith("https://"))
+    response.set_cookie(COOKIE, session, max_age=SESSION_TTL, secure=secure, httponly=True,
                         samesite="lax", path="/api")
     return {"ok": True}
 
 
 @router.delete("/line/session")
-def sign_out(response: Response, gindee_line_session: Optional[str] = Cookie(default=None)) -> dict:
+def sign_out(request: Request, response: Response,
+             gindee_line_session: Optional[str] = Cookie(default=None)) -> dict:
     if gindee_line_session:
         with db.db() as conn:
             conn.execute("DELETE FROM line_web_session WHERE token = ?", (_digest(gindee_line_session),))
-    response.delete_cookie(COOKIE, path="/api", secure=True, httponly=True, samesite="lax")
+    secure = (request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+              or settings.gindee_base_url.lower().startswith("https://"))
+    response.delete_cookie(COOKIE, path="/api", secure=secure, httponly=True, samesite="lax")
     return {"ok": True}
 
 

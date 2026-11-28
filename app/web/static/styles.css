@@ -673,6 +673,33 @@ h1,h2{letter-spacing:-.045em}
 .allergy-alert{display:flex;gap:10px;align-items:flex-start;margin:4px 0 16px;padding:14px 16px;border-radius:16px;background:var(--care-soft);color:var(--care);font-weight:600;font-size:14px}
 .allergy-alert svg{flex-shrink:0;margin-top:1px}
 
+/* ---------- Account sign-in ---------- */
+body.auth-locked #nav,body.auth-locked #tabbar,body.auth-locked .foot,body.auth-locked #modal{display:none}
+body.auth-locked main{display:grid;place-items:center;min-height:100vh;padding:28px 16px}
+.auth-shell{width:min(100%,460px);margin:auto}
+.auth-card{padding:clamp(24px,6vw,42px);border-radius:24px;box-shadow:var(--shadow-card)}
+.auth-card h1{font-family:var(--f-display);font-size:clamp(26px,6vw,34px);margin:8px 0 6px}
+.auth-mark{width:54px;height:54px;border-radius:17px;background:var(--t-mint);display:grid;place-items:center}
+.auth-mark .logo{transform:scale(1.15)}
+.auth-sub,.auth-note{color:var(--ink2);margin:0 0 24px}
+.auth-form{display:grid;gap:14px}
+.auth-form label{display:grid;gap:7px;font-weight:600;font-size:13px}
+.auth-form .input{width:100%;padding:12px 14px}
+.auth-submit,.auth-line{width:100%;justify-content:center;min-height:46px}
+.auth-error{min-height:22px;color:var(--care);font-size:13px;margin:10px 0 0}
+.auth-switch{text-align:center;color:var(--ink2);font-size:13px;margin:8px 0 20px}
+.link-btn{border:0;background:none;color:var(--blue);font-weight:700;cursor:pointer;padding:4px}
+.auth-divider{display:flex;align-items:center;gap:12px;color:var(--ink2);font-size:12px;margin:4px 0 16px}
+.auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--line);flex:1}
+.auth-line:disabled{opacity:.55;cursor:not-allowed}
+.auth-note{font-size:12px;text-align:center;margin:10px 0 0}
+.auth-line-help{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--hover);font-size:13px}
+.auth-line-help p{margin:0 0 10px;color:var(--ink2)}
+.auth-command{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 12px}
+.auth-command span{color:var(--ink2)}
+.auth-command code{padding:5px 9px;border-radius:8px;background:var(--surface-2);font-weight:700}
+.auth-open-line{justify-content:center;width:100%}
+
 /* ---------- Food Search ---------- */
 .fs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .fs-item{background:var(--hover);border-radius:18px;padding:16px;display:flex;flex-direction:column}

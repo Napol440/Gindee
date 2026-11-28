@@ -41,11 +41,13 @@ STATE_MED_DRAFT = "med_draft"
 STATE_LOG_ONBOARDING = "log_onboarding"
 STATE_LOG_TARGET_EDIT = "log_target_edit"
 STATE_AWAITING_FORM_VIDEO = "awaiting_form_video"
+STATE_AWAITING_EXERCISE_LOG = "awaiting_exercise_log"
 
 PHOTO_STATE_TTL_SECONDS = 600          # 10 minutes
 DRAFT_STATE_TTL_SECONDS = 1800         # 30 minutes
 ONBOARDING_STATE_TTL_SECONDS = 1800    # refreshed on every step
 FORM_STATE_TTL_SECONDS = 600           # 10 minutes
+EXERCISE_STATE_TTL_SECONDS = 900       # 15 minutes
 
 # Rich menu
 RICH_MENU_NAME = "gindee-main-menu"

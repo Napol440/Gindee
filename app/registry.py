@@ -9,6 +9,7 @@ from typing import Callable
 from app.features import (
     food_log,
     food_scan,
+    exercise_log,
     form_check,
     scan_medicine,
     video_verify,
@@ -17,10 +18,15 @@ from app.features import (
 # action name -> handler(event, params)
 HANDLERS: dict[str, Callable] = {
     # Food Scan
+    "log_food": food_scan.start,
+    "log_exercise": exercise_log.start,
     "food_scan": food_scan.start,
     "save_meal": food_log.save_meal,
     "meal_tips": food_scan.tips,
     # My Food Log
+    "change_details": food_log.change_details,
+    "details_activity_options": food_log.details_activity_options,
+    "details_set_activity": food_log.details_set_activity,
     "log_open": food_log.open_log,
     "log_week": food_log.week_view,
     "log_day": food_log.day_view,

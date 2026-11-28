@@ -87,13 +87,11 @@ def start(event, params: dict) -> None:
     db.set_state(user_id, STATE_AWAITING_FOOD_PHOTO, ttl_seconds=PHOTO_STATE_TTL_SECONDS)
     lang = db.get_lang(user_id)
     text = (
-        "ส่งรูปอาหารของคุณมาได้เลยค่ะ 📸\n"
-        "หรือพิมพ์บอกว่ากินอะไร เช่น \"ข้าวมันไก่ 1 จาน\"\n"
+        "ส่งรูปอาหารที่ต้องการบันทึกมาได้เลยค่ะ 📸\n"
         "ฉันจะประมาณแคลอรี่และสารอาหารให้"
         if lang == "th"
-        else "Send a photo of your meal 📸\n"
-        "or type what you ate, e.g. \"chicken rice and iced tea\".\n"
-        "I'll estimate the calories and nutrition."
+        else "Send a photo of the food you want to log 📸\n"
+        "I'll estimate its calories and nutrition."
     )
     line_client.safe_reply(event.reply_token, [TextMessage(text=text)])
 

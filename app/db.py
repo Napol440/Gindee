@@ -358,6 +358,36 @@ def _migration_v13_line_sync(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_v14_web_auth(conn: sqlite3.Connection) -> None:
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS web_account (
+            user_id TEXT PRIMARY KEY,
+            username TEXT UNIQUE COLLATE NOCASE,
+            password_hash TEXT,
+            line_sub TEXT UNIQUE,
+            created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS web_auth_session (
+            token TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            expires INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_web_auth_session_user ON web_auth_session(user_id);
+        CREATE TABLE IF NOT EXISTS web_login_state (
+            state_hash TEXT PRIMARY KEY,
+            nonce TEXT NOT NULL,
+            expires INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS web_login_attempt (
+            username_key TEXT PRIMARY KEY,
+            failures INTEGER NOT NULL,
+            window_started INTEGER NOT NULL
+        );
+        """
+    )
+
+
 MIGRATIONS = [
     ("v1_foundation", _migration_v1_foundation),
     ("v2_food_log", _migration_v2_food_log),
@@ -372,6 +402,7 @@ MIGRATIONS = [
     ("v11_allergies_photos", _migration_v11_allergies_photos),
     ("v12_photo_credit", _migration_v12_photo_credit),
     ("v13_line_sync", _migration_v13_line_sync),
+    ("v14_web_auth", _migration_v14_web_auth),
 ]
 
 

@@ -33,6 +33,7 @@ from linebot.v3.webhooks.models import (
 from app import db, line_client, registry, scheduler
 from app.config import settings
 from app.web.api import router as web_router
+from app.web.auth import router as auth_router
 from app.web.line_sync import router as line_sync_router
 from app.web.exercise import router as exercise_router
 from app.web.plan import router as plan_router
@@ -43,6 +44,7 @@ from app.web.photos import router as photos_router
 from app.web.foodsearch import router as foodsearch_router
 from app.constants import (
     STATE_AWAITING_FOOD_PHOTO,
+    STATE_AWAITING_EXERCISE_LOG,
     STATE_AWAITING_FORM_VIDEO,
     STATE_AWAITING_MEDICINE_PHOTO,
     STATE_LOG_ONBOARDING,
@@ -51,6 +53,7 @@ from app.constants import (
 from app.features import (
     food_log,
     food_scan,
+    exercise_log,
     form_check,
     line_meals,
     scan_medicine,
@@ -140,6 +143,9 @@ def _handle_text(event: MessageEvent, user_id: str) -> None:
     if state == STATE_AWAITING_FOOD_PHOTO:
         food_scan.handle_text(event, user_id, text)
         return
+    if state == STATE_AWAITING_EXERCISE_LOG:
+        exercise_log.handle_text(event, user_id, text)
+        return
     if state in (None, STATE_AWAITING_FORM_VIDEO):
         if form_check.start(event, user_id, text):
             return
@@ -228,6 +234,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Gindee", lifespan=lifespan)
 app.include_router(web_router)
+app.include_router(auth_router)
 app.include_router(line_sync_router)
 app.include_router(exercise_router)
 app.include_router(plan_router)
