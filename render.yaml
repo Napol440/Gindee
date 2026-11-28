@@ -12,7 +12,7 @@ services:
       - key: DEFAULT_TIMEZONE
         value: Asia/Bangkok
       - key: DEMO_MODE
-        value: "false"
+        value: "true"
       - key: OPENAI_MODEL
         value: gpt-6-luna
       - key: OPENAI_API_KEY
