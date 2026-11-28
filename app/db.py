@@ -17,7 +17,6 @@ from app import config
 def db():
     conn = sqlite3.connect(config.settings.db_path, timeout=10)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     try:
         yield conn
@@ -382,6 +381,10 @@ def init_db() -> None:
     if parent:
         os.makedirs(parent, exist_ok=True)
     with db() as conn:
+        # WAL is a persistent database setting. Configure it once during
+        # startup instead of asking SQLite to negotiate it for every short-
+        # lived request connection.
+        conn.execute("PRAGMA journal_mode=WAL")
         conn.execute(
             "CREATE TABLE IF NOT EXISTS schema_migrations ("
             "name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)"

@@ -157,7 +157,8 @@ def food_search(body: SearchIn, user_id: str = Depends(premium.require_premium))
         return json.loads(row["payload"])
 
     foods, mode = None, "table"
-    if demo.ai_mode() == "real":
+    # Only OpenRouter provides the :online web-search model used by this feature.
+    if settings.openrouter_api_key:
         foods = _online_foods(query, needs, body.lang)
         mode = "online" if foods else "table"
     if not foods:

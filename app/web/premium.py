@@ -24,7 +24,7 @@ from app.web.api import current_user
 
 router = APIRouter(prefix="/api")
 
-PRICE_THB = 79  # shown on the paywall; demo only
+PRICE_THB = 99  # shown on the paywall; demo only
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
