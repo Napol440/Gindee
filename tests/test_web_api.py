@@ -114,7 +114,7 @@ def test_synced_activity_is_idempotent(client):
 
 def test_scan_unavailable_without_key(client, monkeypatch):
     from app.config import settings
-    monkeypatch.setattr(settings, "openrouter_api_key", "")
+    monkeypatch.setattr(settings, "openai_api_key", "")
     r = client.post("/api/scan", headers=H(), files={"file": ("a.jpg", b"x", "image/jpeg")})
     assert r.status_code == 503
 
@@ -128,10 +128,10 @@ def _png_bytes():
 
 
 def _fake_model(monkeypatch, reply):
-    """Stand in for OpenRouter: record what was sent, return a canned reply."""
+    """Stand in for OpenAI: record what was sent, return a canned reply."""
     from app import llm
     from app.config import settings
-    monkeypatch.setattr(settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(settings, "openai_api_key", "test-key")
     calls = []
 
     def fake(system_prompt, user_text, image_bytes=None, image_mime="image/jpeg", timeout=0, **kw):

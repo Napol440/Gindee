@@ -14,7 +14,7 @@ from app.main import app
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config.settings, "db_path", str(tmp_path / "demo.db"))
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "")
+    monkeypatch.setattr(config.settings, "openai_api_key", "")
     monkeypatch.setattr(config.settings, "demo_mode", True)
     db.init_db()
     with TestClient(app) as c:
@@ -40,7 +40,7 @@ def test_off_by_default(client, monkeypatch):
 
 
 def test_real_key_wins_over_demo(client, monkeypatch):
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "real-key")
+    monkeypatch.setattr(config.settings, "openai_api_key", "real-key")
     assert client.get("/api/demo").json()["ai"] == "real"
 
 

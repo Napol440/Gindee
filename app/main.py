@@ -144,7 +144,7 @@ def _handle_text(event: MessageEvent, user_id: str) -> None:
         if form_check.start(event, user_id, text):
             return
     # No menu state: treat a typed meal ("ข้าวผัดกะเพรา 1 จาน") as a food log estimate.
-    if state is None and settings.openrouter_api_key and len(text) >= 3:  # real AI only, not the demo stand-in
+    if state is None and settings.openai_api_key and len(text) >= 3:  # real AI only, not the demo stand-in
         if food_scan.handle_text(event, user_id, text, free_text=True):
             return
     lang = db.get_lang(user_id)

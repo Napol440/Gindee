@@ -21,7 +21,7 @@ logging.disable(logging.INFO)  # keep the transcript clean
 
 os.environ["LINE_CHANNEL_SECRET"] = "sim-secret"
 os.environ["DB_PATH"] = "data/simulate.db"
-os.environ["OPENROUTER_API_KEY"] = "sim-key"  # never sent; LLM is mocked
+os.environ["OPENAI_API_KEY"] = "sim-key"  # never sent; LLM is mocked
 
 # Fresh DB each run.
 for suffix in ("", "-shm", "-wal"):

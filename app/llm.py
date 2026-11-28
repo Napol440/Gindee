@@ -1,4 +1,4 @@
-"""Shared OpenRouter (OpenAI-compatible) vision/chat helper with defensive JSON parsing."""
+"""Shared OpenAI vision/chat helper with defensive JSON parsing."""
 
 import base64
 import json
@@ -63,11 +63,11 @@ def call_vision_llm(
 
     Never logs image bytes or the API key.
     """
-    if not settings.openrouter_api_key:
+    if not settings.openai_api_key:
         if settings.demo_mode:
             from app import demo
             return demo.fake_reply(system_prompt, user_text, image_bytes)
-        logger.warning("OPENROUTER_API_KEY not set")
+        logger.warning("OPENAI_API_KEY not set")
         return None
     content: list[dict[str, Any]] = []
     if image_bytes is not None:
@@ -75,22 +75,22 @@ def call_vision_llm(
     if user_text:
         content.append({"type": "text", "text": user_text})
     payload = {
-        "model": model or settings.openrouter_model,
+        "model": model or settings.openai_model,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": content},
         ],
-        "temperature": 0.2,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
+        "reasoning_effort": "none",
     }
     headers = {
-        "Authorization": f"Bearer {settings.openrouter_api_key}",
+        "Authorization": f"Bearer {settings.openai_api_key}",
         "Content-Type": "application/json",
     }
     try:
-        for wait in (2, 5, None):  # brief back-off when OpenRouter rate-limits (429)
+        for wait in (2, 5, None):  # brief back-off when the API rate-limits (429)
             resp = httpx.post(
-                "https://openrouter.ai/api/v1/chat/completions",
+                "https://api.openai.com/v1/chat/completions",
                 json=payload,
                 headers=headers,
                 timeout=timeout,
@@ -145,9 +145,62 @@ def call_text_json(system_prompt: str, user_text: str,
 
 
 
+def call_responses_json(
+    system_prompt: str,
+    user_text: str,
+    timeout: float = FIRST_TIMEOUT,
+    model: Optional[str] = None,
+    max_tokens: int = 1200,
+    web_search: bool = False,
+) -> Optional[dict]:
+    """Call the Responses API and return a parsed JSON object.
+
+    Food Search uses the hosted web-search tool; other model tasks continue to
+    use Chat Completions. The API key and any user data are never logged.
+    """
+    if not settings.openai_api_key:
+        logger.warning("OPENAI_API_KEY not set")
+        return None
+    payload: dict[str, Any] = {
+        "model": model or settings.openai_model,
+        "input": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_text},
+        ],
+        "max_output_tokens": max_tokens,
+        "reasoning": {"effort": "none"},
+        "text": {"format": {"type": "json_object"}},
+    }
+    if web_search:
+        payload["tools"] = [{
+            "type": "web_search",
+            "search_context_size": "medium",
+            "user_location": {"type": "approximate", "country": "TH", "timezone": "Asia/Bangkok"},
+        }]
+        payload["tool_choice"] = "required"
+    headers = {"Authorization": f"Bearer {settings.openai_api_key}", "Content-Type": "application/json"}
+    try:
+        for wait in (2, 5, None):
+            resp = httpx.post("https://api.openai.com/v1/responses", json=payload,
+                              headers=headers, timeout=timeout)
+            if resp.status_code != 429 or wait is None:
+                break
+            logger.info("OpenAI API rate-limited, retrying in %ss", wait)
+            time.sleep(wait)
+        resp.raise_for_status()
+        data = resp.json()
+        parts = [part.get("text", "")
+                 for item in data.get("output", []) if item.get("type") == "message"
+                 for part in item.get("content", []) if part.get("type") == "output_text"]
+        return extract_json_object("".join(parts))
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
+        logger.warning("OpenAI Responses call failed: %s", type(exc).__name__)
+        return None
+
+
 def call_coach_json(system_prompt: str, user_text: str) -> Optional[dict]:
     """Use the same coaching provider for the website and LINE."""
-    if settings.openrouter_api_key or not settings.gemini_coach_api_key:
+    if settings.openai_api_key or not settings.gemini_coach_api_key:
         return call_text_json(system_prompt, user_text)
 
     try:

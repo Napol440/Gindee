@@ -17,7 +17,7 @@ from app.web import foodsearch, photos
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config.settings, "db_path", str(tmp_path / "x.db"))
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "")
+    monkeypatch.setattr(config.settings, "openai_api_key", "")
     monkeypatch.setattr(config.settings, "demo_mode", False)
     db.init_db()
     with TestClient(app) as c:
@@ -72,7 +72,7 @@ def test_allergies_saved_at_signup_and_alerted(client, monkeypatch):
     assert client.get("/api/allergens?name=Coconut%20ice%20cream", headers=h).json()["allergy_alert"] == ["other:coconut"]
 
     # A scanned/typed meal: AI allergens are merged with recipe knowledge and checked against the user.
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "k")
+    monkeypatch.setattr(config.settings, "openai_api_key", "k")
     monkeypatch.setattr(llm, "call_vision_llm", lambda *a, **k: json.dumps({"is_food": True, "confidence": "high", "notes": "",
         "items": [{"name_en": "Pad Thai with shrimp", "name_th": "ผัดไทยกุ้ง", "estimated_grams": 300, "calories_kcal": 500,
                    "protein_g": 20, "carbs_g": 60, "fat_g": 15, "allergens": ["peanuts", "egg"]},
@@ -172,11 +172,11 @@ def test_food_search_premium_table_fallback(client):
 def test_food_search_online(client, monkeypatch):
     h = user(client, allergies=["shellfish"])
     client.post("/api/premium/activate", json={}, headers=h)
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "k")
+    monkeypatch.setattr(config.settings, "openai_api_key", "k")
     calls = []
 
-    def fake(system_prompt, user_text, image_bytes=None, image_mime="image/jpeg", timeout=0, model=None, max_tokens=0):
-        calls.append({"model": model, "user": user_text, "system": system_prompt})
+    def fake(system_prompt, user_text, timeout=0, model=None, max_tokens=0, web_search=False):
+        calls.append({"model": model, "user": user_text, "system": system_prompt, "web_search": web_search})
         return json.dumps({"foods": [
             {"name_en": "7-Eleven chicken breast", "name_th": "อกไก่", "where": "7-Eleven", "grams": 100, "kcal": 150,
              "protein_g": 30, "carbs_g": 2, "fat_g": 3, "sodium_mg": 450, "allergens": [], "why": "Lean protein",
@@ -185,9 +185,9 @@ def test_food_search_online(client, monkeypatch):
             {"name_en": "Huge buffet", "kcal": 9999},
             {"name_en": "Boiled eggs", "kcal": 155, "protein_g": 13, "carbs_g": 1, "fat_g": 11, "source_url": "javascript:alert(1)"}]})
 
-    monkeypatch.setattr(llm, "call_vision_llm", fake)
+    monkeypatch.setattr(llm, "call_responses_json", fake)
     r = client.post("/api/foodsearch", json={"query": "lunch", "lang": "en"}, headers=h).json()
-    assert r["mode"] == "online" and calls[0]["model"].endswith(":online")
+    assert r["mode"] == "online" and calls[0]["web_search"] is True
     assert "shellfish" in calls[0]["user"] and "lunch" in calls[0]["user"]
     names = [f["name_en"] for f in r["items"]]
     assert names == ["7-Eleven chicken breast", "Boiled eggs"]  # shrimp hidden, absurd item dropped

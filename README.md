@@ -7,7 +7,7 @@ Eat well, the Thai way. Gindee is a Thai food calorie tracker with photo meal sc
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env          # add OPENROUTER_API_KEY to enable photo scanning
+cp .env.example .env          # add OPENAI_API_KEY to enable AI features
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
@@ -22,13 +22,13 @@ Open http://localhost:8000. Screens:
 | **Exercise** | Log 11 activity types (walk, run, cycle, swim, strength, yoga, HIIT, football, badminton, Muay Thai, other) with duration, intensity, distance; calories estimated from MET × body weight or taken from your watch; 7/30-day active minutes; 150 min/week WHO goal; Strava / Apple Health / Health Connect cards (coming soon) |
 | **Circle** | Friends & family: start a circle or join with a 6-character invite code. A streak board shows each member's buddy, streak, today's score, active minutes and (if they allow it) today's meal names; send one cheer a day per person. Calories, weight and health settings are never shared. `scripts/demo_seed.py` fills a running server with a demo family for presentations |
 | **Buddy** | XP and levels from logging, balanced meals, exercise and weigh-ins; 3 daily quests (same for everyone each day); 11 badges; unlockable buddy looks (chef hat Lv 3, shades Lv 5, crown for a 7-day streak, golden and sakura bowls with Premium). All derived from logged data, never rewarding eating less |
-| **Food Search** (Premium, in Log) | Search online for foods you can get in Thailand today (street food, 7-Eleven/FamilyMart items, recipes) that fit your remaining calories, protein, diet and allergies. Uses OpenRouter's web search (`<model>:online`); Gindee sorts results into High protein / Light / Low carb / Low sodium / Balanced from the numbers, hides allergy clashes and links sources. Falls back to the Thai food table without a key. Cached per day |
+| **Food Search** (Premium, in Log) | Search online for foods you can get in Thailand today (street food, 7-Eleven/FamilyMart items, recipes) that fit your remaining calories, protein, diet and allergies. Uses OpenAI's Responses API web-search tool; Gindee sorts results into High protein / Light / Low carb / Low sodium / Balanced from the numbers, hides allergy clashes and links sources. Falls back to the Thai food table without a key. Cached per day |
 | **Allergies** | Chosen at sign-up (peanuts, tree nuts, shellfish, fish incl. fish sauce, egg, milk, soy, wheat/gluten, sesame, plus free text) and in Settings. Meals that may contain them show a red alert (typical-recipe knowledge + AI + name keywords, `app/allergens.py`); meal plans, protein ideas, tips and Food Search avoid them |
 | **Meal photos** | Scanned photos are saved with the meal (re-encoded, max 1024 px, location data stripped) and shown in History and Today. In the Circle, **Today's plates** shows members' photos; tap to enlarge. Shared only while a member shares meals; links are signed and expire |
 | **Premium** | Paywall (฿79/month, **demo**: no payment provider connected, upgrade is a free switch). Unlocks daily nutrient nudges and a custom protein goal, exclusive buddy looks, the **deep report** (7/30 days: averages vs targets, findings, weekday pattern, top/best/toughest meals, printable) and an **AI micronutrient estimate** (sodium, sugar, fibre, iron, magnesium, calcium, potassium, vitamins A and C vs adult reference values, cached per period) |
 | **Settings** | Profile (name, nationality, age, body stats)/targets, Simple vs Detailed display, Thai/English, light/dark/system theme, health conditions, delete all data, personal **protein goal** |
 
-Code: `app/web/api.py` (JSON API under `/api`), `app/web/exercise.py` (exercise log, calorie estimate, sync entry point), `app/web/plan.py` (meal plan, generator, deficit projection), `app/web/scoring.py` (Gindee score), `app/web/static/` (vanilla JS front end, no build step). Without `OPENROUTER_API_KEY` the app still works; photo scanning is hidden and search/manual entry are offered instead.
+Code: `app/web/api.py` (JSON API under `/api`), `app/web/exercise.py` (exercise log, calorie estimate, sync entry point), `app/web/plan.py` (meal plan, generator, deficit projection), `app/web/scoring.py` (Gindee score), `app/web/static/` (vanilla JS front end, no build step). Without `OPENAI_API_KEY` the app still works; photo scanning is hidden and search/manual entry are offered instead.
 
 **Exercise and the food budget:** half of the calories burned are added back to the day's food budget (`EAT_BACK_RATIO`), because trackers and MET estimates overstate burn. The safety floor on the base target is unchanged.
 
@@ -44,7 +44,7 @@ Medicine reminders remain in the LINE bot only; the web app doesn't show them.
 DEMO_MODE=true .venv/bin/uvicorn app.main:app --port 8000 --reload
 ```
 
-A yellow **Demo** label appears next to the logo. **Settings → Load demo data** (or "Load the demo profile" on the sign-up screen) fills your device with a two-week profile: meals, exercise, weight, a meal plan, Premium and a family circle with cheers. Without `OPENROUTER_API_KEY`, AI features (photo scan, typed meals, tips, micronutrients) use a built-in stand-in that answers from the Thai food table and says "Demo mode" in its notes; photos get a sample plate, not a real reading. Add a real key and the real model takes over automatically. Medicine and video checks in the LINE bot still need a real key.
+A yellow **Demo** label appears next to the logo. **Settings → Load demo data** (or "Load the demo profile" on the sign-up screen) fills your device with a two-week profile: meals, exercise, weight, a meal plan, Premium and a family circle with cheers. Without `OPENAI_API_KEY`, AI features (photo scan, typed meals, tips, micronutrients) use a built-in stand-in that answers from the Thai food table and says "Demo mode" in its notes; photos get a sample plate, not a real reading. Add a real key and the real model takes over automatically. Medicine and video checks in the LINE bot still need a real key.
 
 ## LINE bot
 
@@ -66,7 +66,7 @@ LINE Official Account bot for Thai food calorie estimation, food logging, medici
 
 - **FastAPI + line-bot-sdk v3** — reply-API driven except scheduler pushes and async form-check results.
 - **SQLite (WAL)** — migrations v1–v5 in `app/db.py`.
-- **OpenRouter vision LLM** (`app/llm.py`) — raw-JSON prompts, one retry on bad JSON.
+- **OpenAI API** (`app/llm.py`) — Chat Completions for text and vision, Responses web search for Food Search, defensive JSON parsing and retries.
 - **Asyncio scheduler** (`app/scheduler.py`) — 60 s tick: reminders (critical, always sent), missed-dose follow-ups + caregiver nudges (quota-gated at `QUOTA_WARN_RATIO`), daily dose-event top-up, retention cleanup, 24 h video-review purge.
 - **Postback registry** (`app/registry.py`) — adding a button = new handler in a feature module + one `HANDLERS` entry + one rich-menu area in `scripts/create_rich_menu.py`.
 
@@ -84,10 +84,12 @@ Tracked from the user's last text message: Thai chars → `th`, Latin → `en`, 
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env   # fill in LINE + OpenRouter keys
+copy .env.example .env   # fill in LINE keys and OPENAI_API_KEY
 ```
 
 Environment variables are documented in `.env.example`.
+
+For AI features, create an API key in the [OpenAI API dashboard](https://platform.openai.com/api-keys) and set `OPENAI_API_KEY` in `.env` locally or in your host's secret/environment settings. The key stays on the server and is never placed in the browser. ChatGPT subscriptions and API usage are billed separately.
 
 ### Run
 

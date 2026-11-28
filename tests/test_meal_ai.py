@@ -36,7 +36,7 @@ COACH = {"feedback": "Filling, but the tea adds a lot of sugar.",
 @pytest.fixture()
 def fake_ai(monkeypatch, tmp_path):
     monkeypatch.setattr(config.settings, "db_path", str(tmp_path / "t.db"))
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(config.settings, "openai_api_key", "test-key")
     db.init_db()
     seen = []
 
@@ -101,7 +101,7 @@ def test_coach_is_personalised_and_validated(fake_ai):
 
 
 def test_coach_and_estimate_need_key(fake_ai, monkeypatch):
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "")
+    monkeypatch.setattr(config.settings, "openai_api_key", "")
     with TestClient(app) as c:
         h = H()
         assert c.post("/api/estimate", json={"text": "pad thai"}, headers=h).status_code == 503

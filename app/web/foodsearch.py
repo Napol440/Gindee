@@ -1,7 +1,7 @@
 """Food Search (Premium): foods to buy or cook today that fit what you still need.
 
-With a real AI key, the model searches the web (OpenRouter's ":online" web
-plugin) for real dishes and products available in Thailand, with estimated
+With a real AI key, the model searches the web (OpenAI Responses web-search
+tool) for real dishes and products available in Thailand, with estimated
 nutrition and a source link. Gindee itself then sorts every result into
 nutrition categories from its numbers (it doesn't trust the model's labels),
 checks allergens, and hides foods that clash with the user's allergies or diet.
@@ -20,7 +20,6 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app import allergens, db, llm
-from app.config import settings
 from app.features import food_log, food_scan
 from app.web import api, exercise, premium
 
@@ -121,11 +120,10 @@ def _online_foods(query: str, needs: dict, lang: str) -> Optional[list[dict]]:
            + (f"; also avoid: {needs['allergy_other']}" if needs["allergy_other"] else "") + "."]
     if query:
         req.append(f"They are looking for: {query}")
-    model = settings.openrouter_model + ":online"
     max_kcal = int(min(max(needs["kcal_left"], 300), 750))
     prompt = PROMPT.replace("{lang}", "Thai" if lang == "th" else "English").replace("{max_kcal}", str(max_kcal))
-    raw = llm.call_text_json(prompt, "\n".join(req),
-                             timeout=90, model=model, max_tokens=4000)
+    raw = llm.call_responses_json(prompt, "\n".join(req), timeout=90,
+                                  max_tokens=4000, web_search=True)
     if not isinstance(raw, dict) or not isinstance(raw.get("foods"), list):
         return None
     out = []

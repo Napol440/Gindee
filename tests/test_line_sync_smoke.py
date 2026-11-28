@@ -65,7 +65,7 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     monkeypatch.setenv("GINDEE_BASE_URL", "https://gindee.test")
     monkeypatch.delenv("GINDEE_SYNC_SECRET", raising=False)
     monkeypatch.setattr(config.settings, "demo_mode", True)
-    monkeypatch.setattr(config.settings, "openrouter_api_key", "")
+    monkeypatch.setattr(config.settings, "openai_api_key", "")
     monkeypatch.setattr(config.settings, "gemini_coach_api_key", "gemini-test-key")
 
     def gemini_reply(url, *, headers, json, timeout):
