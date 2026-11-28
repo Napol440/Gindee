@@ -2,6 +2,7 @@
 
 import io
 import uuid
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,11 +19,18 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(config.settings, "demo_mode", True)
     db.init_db()
     with TestClient(app) as c:
+        c.post("/api/auth/register", json={
+            "username": "demo-test-user",
+            "password": "DemoTestPassword9",
+            "device_id": str(uuid.uuid4()),
+        }).raise_for_status()
         yield c
 
 
 def H():
-    return {"X-Gindee-User": str(uuid.uuid4())}
+    # The TestClient fixture registers a web account; its session cookie
+    # authenticates requests, and client-supplied user IDs are intentionally ignored.
+    return {}
 
 
 def jpeg():
@@ -83,7 +91,15 @@ def test_load_demo_fills_every_screen(client):
     hist = client.get("/api/history?days=30", headers=h).json()
     assert hist["days_logged"] == 15
     assert len(client.get("/api/weights", headers=h).json()["items"]) >= 7
-    assert client.get("/api/exercise?days=30", headers=h).json()["recent"]
+    weights = client.get("/api/weights", headers=h).json()["items"]
+    assert weights[-1]["weight_kg"] == me["profile"]["weight_kg"]
+    workouts = client.get("/api/exercise?days=30", headers=h).json()["recent"]
+    assert len(workouts) >= 8
+    two_days_ago = date.fromisoformat(day["date"]) - timedelta(days=2)
+    assert len(client.get("/api/day", headers=h, params={"date": two_days_ago.isoformat()}).json()["entries"]) > 2
+    intake = client.get("/api/intake", headers=h).json()
+    assert intake["water_cups"] == 6 and intake["water_ml"] == 1440
+    assert intake["msg_mg"] == 180 and len(intake["supplements"]) == 1
     circle = client.get("/api/circle", headers=h).json()
     assert circle["circle"]["name"] == "Family" and len(circle["members"]) == 4
     report = client.get("/api/report?days=30", headers=h).json()
@@ -94,3 +110,4 @@ def test_load_demo_fills_every_screen(client):
     # Loading again replaces the data instead of doubling it.
     client.post("/api/demo/load", headers=h)
     assert len(client.get("/api/day", headers=h).json()["entries"]) == 2
+    assert len(client.get("/api/intake", headers=h).json()["supplements"]) == 1

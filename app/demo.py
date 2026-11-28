@@ -190,7 +190,7 @@ def _micros_reply(user_text: str) -> dict:
 def fake_reply(system_prompt: str, user_text: str, image_bytes: Optional[bytes]) -> Optional[str]:
     """Stand-in for the chat-completions call; returns raw JSON text like the model would."""
     from app.features import food_scan, meal_ai
-    if system_prompt == food_scan.SYSTEM_PROMPT and image_bytes is not None:
+    if system_prompt.startswith(food_scan.SYSTEM_PROMPT) and image_bytes is not None:
         out = _photo_reply(image_bytes)
     elif system_prompt == meal_ai.TEXT_PROMPT:
         out = _text_reply(user_text)
@@ -217,21 +217,103 @@ DAY_MENU = [  # (breakfast, lunch, dinner) rotated over the past days
     ("Khao Niew Moo Ping (grilled pork sticky rice)", "Pad See Ew", "Pineapple fried rice"),
 ]
 
+# A less repetitive fortnight for the main demo profile. Each meal contains
+# one or two dishes with realistic portions; None means the meal was skipped.
+# Snacks are logged separately, as they are in the app.
+DEMO_HISTORY = [
+    ((("Khao Niew Moo Ping (grilled pork sticky rice)", 210),),
+     (("Som Tum (green papaya salad)", 150), ("Gai Yang (grilled chicken)", 170)),
+     (("Tom Yum Goong", 350), ("Thai fried rice", 180)),
+     (("Thai iced tea", 180),)),
+    ((("Stir-fried egg with tomato and rice", 270),),
+     (("Pad Thai with shrimp", 330),),
+     (("Larb Moo (minced pork salad)", 180), ("Khao Man Gai (chicken rice)", 160)),
+     None),
+    ((("Khao Man Gai (chicken rice)", 290),),
+     (("Guay Tiew Reua (boat noodles)", 380),),
+     (("Green curry with chicken", 250), ("Thai omelette with rice", 140)),
+     (("Mango sticky rice", 110),)),
+    ((("Thai omelette with rice", 250),),
+     (("Pad Kra Pao with minced chicken", 300),),
+     (("Tom Kha Gai", 300), ("Gai Yang (grilled chicken)", 120)),
+     None),
+    ((("Khao Niew Moo Ping (grilled pork sticky rice)", 200),),
+     (("Som Tum (green papaya salad)", 140), ("Moo Yang (grilled pork)", 170)),
+     (("Pad See Ew", 340),),
+     (("Thai iced tea", 160),)),
+    ((("Stir-fried egg with tomato and rice", 280),),
+     (("Khao Mok Gai (Thai biryani chicken)", 330),),
+     (("Pad Pak Boong (stir-fried morning glory)", 180), ("Khao Man Gai (chicken rice)", 190)),
+     None),
+    ((("Khao Man Gai (chicken rice)", 280),),
+     (("Pad Thai with shrimp", 320),),
+     (("Massaman curry with chicken", 240), ("Gai Yang (grilled chicken)", 130)),
+     (("Mango sticky rice", 100),)),
+    ((("Thai omelette with rice", 260),),
+     (("Guay Tiew Reua (boat noodles)", 360),),
+     (("Pad Kra Pao with minced pork and fried egg", 300),),
+     None),
+    ((("Khao Niew Moo Ping (grilled pork sticky rice)", 220),),
+     (("Som Tum (green papaya salad)", 150), ("Gai Yang (grilled chicken)", 180)),
+     (("Tom Kha Gai", 320), ("Thai fried rice", 150)),
+     (("Thai iced tea", 170),)),
+    ((("Stir-fried egg with tomato and rice", 260),),
+     (("Pad See Ew", 330),),
+     (("Kuay Teow Tom Yum (noodle tom yum)", 370),),
+     None),
+    ((("Khao Man Gai (chicken rice)", 280),),
+     (("Pad Kra Pao with minced chicken", 310),),
+     (("Green curry with chicken", 260), ("Som Tum (green papaya salad)", 130)),
+     (("Mango sticky rice", 100),)),
+    ((("Thai omelette with rice", 250),),
+     (("Khao Mok Gai (Thai biryani chicken)", 320),),
+     (("Larb Moo (minced pork salad)", 190), ("Khao Man Gai (chicken rice)", 150)),
+     None),
+    ((("Khao Niew Moo Ping (grilled pork sticky rice)", 200),),
+     (("Pad Thai with shrimp", 300),),
+     (("Tom Yum Goong", 330), ("Gai Yang (grilled chicken)", 150)),
+     (("Thai iced tea", 160),)),
+    ((("Stir-fried egg with tomato and rice", 270),),
+     (("Som Tum (green papaya salad)", 150), ("Gai Yang (grilled chicken)", 180)),
+     None, None),
+]
+
+DEMO_WEIGHTS = [  # morning readings; ordinary day-to-day fluctuations, slow trend
+    (14, 64.2), (12, 64.0), (10, 64.1), (7, 63.9), (5, 64.0), (2, 63.7), (0, 63.8),
+]
+DEMO_EXERCISE = [
+    (13, "walk", 25, "light", 18), (11, "strength", 20, "moderate", 19),
+    (10, "walk", 30, "moderate", 18), (8, "walk", 35, "moderate", 18),
+    (7, "yoga", 25, "light", 20), (6, "walk", 25, "moderate", 18),
+    (4, "badminton", 45, "moderate", 19), (3, "strength", 25, "moderate", 19),
+    (1, "walk", 30, "moderate", 18),
+]
+
 
 def _log(user_id: str, slot: str, name: str, when: datetime, grams: Optional[int] = None,
          photo: bool = False) -> None:
+    _log_meal(user_id, slot, ((name, grams or _grams(name)),), when, photo=photo)
+
+
+def _log_meal(user_id: str, slot: str, dishes: tuple[tuple[str, int], ...],
+              when: datetime, photo: bool = False) -> None:
     from app.web import api
     t = _table()
-    if name not in t:
+    items = []
+    for name, grams in dishes:
+        if name not in t:
+            continue
+        it = _item(t[name], grams)
+        items.append(api.LogItem(name_en=it["name_en"], name_th=it["name_th"], grams=it["estimated_grams"],
+                                 kcal=it["calories_kcal"], protein_g=it["protein_g"], carbs_g=it["carbs_g"],
+                                 fat_g=it["fat_g"], source="thai_table"))
+    if not items:
         return
-    it = _item(t[name], grams)
-    r = api.add_log(api.LogIn(slot=slot, eaten_at=when, items=[api.LogItem(
-        name_en=it["name_en"], name_th=it["name_th"], grams=it["estimated_grams"], kcal=it["calories_kcal"],
-        protein_g=it["protein_g"], carbs_g=it["carbs_g"], fat_g=it["fat_g"], source="thai_table")]), user_id)
+    r = api.add_log(api.LogIn(slot=slot, eaten_at=when, items=items), user_id)
     if photo:  # illustrated demo "photo" so the circle has plates to show
         from app.demo_photos import demo_photo
         from app.web import photos
-        data, credit = demo_photo(name)
+        data, credit = demo_photo(dishes[0][0])
         photos.attach(user_id, r["ids"], data, credit)
 
 
@@ -279,37 +361,68 @@ def load_demo(user_id: str) -> dict:
     for uid in old:
         db.delete_all_user_data(uid)
     now = datetime.now(timezone.utc)
-    api.put_me(api.ProfileIn(display_name="Ploy", sex="female", age=29, height_cm=162, weight_kg=63.5,
+    api.put_me(api.ProfileIn(display_name="Ploy", sex="female", age=29, height_cm=162, weight_kg=63.8,
                              activity_level="light", goal="lose", goal_weight_kg=58, nationality="TH"), user_id)
     api._save_prefs(user_id, conditions=["high_protein"])
-    api._save_allergies(user_id, ["peanut"], "")
+    api._save_allergies(user_id, [], "")
     premium.activate(premium.ActivateIn(plan="monthly"), user_id)
-    # Two weeks of meals, a few workouts, and a gently falling weight.
-    with db.db() as conn:
-        conn.execute("DELETE FROM weight_log WHERE user_id = ?", (user_id,))
+    # A varied two-week food diary, regular but not daily activity, and normal
+    # scale fluctuations around a modest downward trend.
     tz = ZoneInfo(api._tz_name(user_id))
     today = api._local_today(user_id)
 
     def at(d: date, hh: int, mm: int = 0) -> datetime:  # local wall-clock time -> UTC
         return datetime(d.year, d.month, d.day, hh, mm, tzinfo=tz).astimezone(timezone.utc)
 
-    for k in range(14, 0, -1):
-        day = today - timedelta(days=k)
-        b, l, d = DAY_MENU[k % 7]
-        _log(user_id, "breakfast", b, at(day, 8, 30), 320)
-        _log(user_id, "lunch", l, at(day, 12, 30), 400)
-        if k % 5:  # skip a dinner now and then, like real life
-            _log(user_id, "dinner", d, at(day, 19), 380)
-        if k % 3 == 0:
-            exercise.save_activity(user_id, activity_type=["walk", "run", "yoga"][(k // 3) % 3], duration_min=35,
-                                   intensity="moderate", started_at=at(day, 18))
-        if k % 2 == 0:
-            with db.db() as conn:
-                conn.execute("INSERT INTO weight_log (user_id, weight_kg, logged_at) VALUES (?, ?, ?)",
-                             (user_id, round(63.5 - (14 - k) * 0.12, 1), at(day, 7).isoformat()))
-    # Today so far: breakfast and lunch, plus a walk.
-    _log(user_id, "breakfast", "Tom Kha Gai", now - timedelta(minutes=50), 250, photo=True)
-    _log(user_id, "lunch", "Pad Kra Pao with minced chicken", now - timedelta(minutes=20), photo=True)
+    meal_hours = {"breakfast": (7, 45), "lunch": (12, 30), "dinner": (19, 0), "snack": (15, 30)}
+    for offset in range(14, 0, -1):
+        day = today - timedelta(days=offset)
+        day_menu = DEMO_HISTORY[14 - offset]
+        for slot, dishes in zip(("breakfast", "lunch", "dinner", "snack"), day_menu):
+            if dishes:
+                hour, minute = meal_hours[slot]
+                when = at(day, hour, minute)
+                if day.weekday() >= 5 and slot == "breakfast":
+                    when += timedelta(hours=1)
+                _log_meal(user_id, slot, dishes, when,
+                          photo=(slot == "lunch" and offset in (4, 9, 13)))
+
+    # Morning weights every few days; today's profile and final reading match.
+    with db.db() as conn:
+        conn.execute("DELETE FROM weight_log WHERE user_id = ?", (user_id,))
+        for offset, weight in DEMO_WEIGHTS:
+            conn.execute("INSERT INTO weight_log (user_id, weight_kg, logged_at) VALUES (?, ?, ?)",
+                         (user_id, weight, at(today - timedelta(days=offset), 7, 15).isoformat()))
+
+    for offset, activity, minutes, intensity, hour in DEMO_EXERCISE:
+        if offset == 0:
+            continue  # today's walk is added below with a current timestamp
+        exercise.save_activity(user_id, activity_type=activity, duration_min=minutes, intensity=intensity,
+                               started_at=at(today - timedelta(days=offset), hour, 15))
+
+    # Daily self-reported sample data makes the new wellness controls visible.
+    water_cups = [6.5, 7, 5.5, 8, 6, 7.5, 5, 6.5, 8, 7, 5.5, 7, 6, 8, 6]
+    msg_mg = [250, 0, 180, 0, 120, 0, 200, 0, 150, 0, 250, 0, 120, 0, 180]
+    with db.db() as conn:
+        for offset in range(14, -1, -1):
+            day = today - timedelta(days=offset)
+            index = 14 - offset
+            conn.execute(
+                "INSERT INTO daily_intake (user_id, local_date, water_cups, msg_mg, updated_at) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(user_id, local_date) DO UPDATE SET water_cups=excluded.water_cups, "
+                "msg_mg=excluded.msg_mg, updated_at=excluded.updated_at",
+                (user_id, day.isoformat(), water_cups[index], msg_mg[index], now.isoformat(timespec="seconds")),
+            )
+        conn.execute(
+            "INSERT INTO supplement_log (user_id, local_date, name, dose, taken_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, today.isoformat(), "Vitamin D (demo sample)", "1 capsule; sample only, not advice",
+             now.isoformat(timespec="seconds")),
+        )
+
+    # Today is intentionally incomplete: Ploy has logged breakfast and lunch,
+    # while dinner is still on the meal plan.
+    _log(user_id, "breakfast", "Khao Niew Moo Ping (grilled pork sticky rice)", now - timedelta(minutes=50), 210, photo=True)
+    _log(user_id, "lunch", "Pad Kra Pao with minced chicken", now - timedelta(minutes=20), 300, photo=True)
     exercise.save_activity(user_id, activity_type="walk", duration_min=30, intensity="moderate",
                            started_at=now - timedelta(minutes=5))
     plan.generate(plan.GenerateIn(dates=[today + timedelta(days=i) for i in range(7)]), user_id)
