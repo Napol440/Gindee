@@ -12,6 +12,7 @@ from linebot.v3.messaging import (
     FlexButton,
     FlexCarousel,
     FlexMessage,
+    FlexImage,
     FlexSeparator,
     FlexText,
     Message,
@@ -848,6 +849,20 @@ def _gap(margin: str = "md") -> FlexSeparator:
     return FlexSeparator(margin=margin)
 
 
+def _weekly_food_image_url(user_id: str) -> str:
+    """Return the user's latest meal photo, or the site's food-photo fallback."""
+    origin = (settings.gindee_base_url or "https://gindee.onrender.com").rstrip("/")
+    with db.db() as conn:
+        photo = conn.execute(
+            "SELECT mp.file FROM meal_photo mp JOIN food_log f ON f.id = mp.entry_id "
+            "WHERE mp.user_id = ? ORDER BY f.eaten_at DESC LIMIT 1", (user_id,)
+        ).fetchone()
+    if photo:
+        from app.web.photos import url as photo_url
+        return origin + photo_url(photo["file"])
+    return origin + "/static/pad_kra_pao.jpg"
+
+
 def _bubble(alt: str, title: str, body_lines: list[str],
             buttons: list[tuple[str, str]]) -> FlexMessage:
     contents: list = []
@@ -930,7 +945,7 @@ def _reply_today(event, user_id: str, profile: dict) -> None:
 
 
 def week_view(event, params: dict) -> None:
-    """Card carousel: weekly food, movement and medicine summary by day."""
+    """Card carousel with a weekly food and movement summary by day."""
     user_id = event.source.user_id
     profile, tz = _profile_or_default(user_id)
     if profile is None:
@@ -941,26 +956,20 @@ def week_view(event, params: dict) -> None:
     today = _local_today(tz)
     days = week_window(today)
     start_iso, _ = _local_day_bounds(days[0], tz)
-    _, end_iso = _local_day_bounds(days[-1], tz)
 
     entries = _fetch_entries(user_id, start_iso)
     day_totals = group_by_local_day(entries, tz)
-    doses = _fetch_doses(user_id, start_iso, end_iso)
-    doses_by_day = group_doses_by_local_day(doses, tz)
     from app.web.exercise import daily_burned
     exercise_by_day = daily_burned(user_id, days[0], min(days[-1], today), tz)
     target = float(profile["daily_target_kcal"])
 
-    # Weekly summary stats (food over past+today only; meds over full window).
+    # Weekly summary stats use completed days and today.
     past_and_today = [d for d in days if d <= today]
     food_kcals = [day_totals.get(d, 0.0) for d in past_and_today]
     avg_food = sum(food_kcals) / len(past_and_today) if past_and_today else 0.0
     exercise_minutes = sum(v["minutes"] for v in exercise_by_day.values())
     exercise_kcal = sum(v["kcal"] for v in exercise_by_day.values())
     balance = avg_food - target
-    med_counts = med_day_counts(doses)
-    taken, missed = med_counts["taken"], med_counts["missed"]
-    upcoming = med_counts["upcoming"]
 
     # Day-name labels.
     if th:
@@ -970,8 +979,6 @@ def week_view(event, params: dict) -> None:
 
     def _day_card(d: date) -> FlexBubble:
         kcal = day_totals.get(d, 0.0)
-        d_doses = doses_by_day.get(d, [])
-        counts = med_day_counts(d_doses)
         is_today = d == today
         is_future = d > today
         name = day_names[d.weekday()]
@@ -984,20 +991,15 @@ def week_view(event, params: dict) -> None:
             food_line = f"🍚 {round(kcal):,} kcal"
         else:
             food_line = ("🍚 ยังไม่บันทึก" if th else "🍚 no meals yet")
-        med_line = "💊 " + med_status_text(counts, th)
         movement = exercise_by_day.get(d, {"minutes": 0, "kcal": 0})
         move_line = (f"🏃 {round(movement['minutes'])} นาที · {round(movement['kcal'])} kcal"
                      if th else
                      f"🏃 {round(movement['minutes'])} min · {round(movement['kcal'])} kcal")
-        med_kwargs: dict = {"text": med_line, "size": "sm", "margin": "sm"}
-        if counts["total"] == 0:
-            med_kwargs["color"] = "#888888"
         body = [
             FlexText(text=title, weight="bold", size="md", wrap=True),
             FlexText(text=food_line, size="sm", margin="sm"),
             FlexText(text=move_line, size="sm", margin="sm",
                      color="#0C9348" if movement["minutes"] else "#86918A"),
-            FlexText(**med_kwargs),
         ]
         if not is_future and target:
             filled = int(round(min(kcal / target, 1.5) / 1.5 * 10))
@@ -1012,29 +1014,28 @@ def week_view(event, params: dict) -> None:
                           styles={"body": {"backgroundColor": "#E2F7E8" if is_today else "#FFFFFF"}})
 
     summary_body = [
-        FlexText(text=("📊 สรุปสัปดาห์" if th else "📊 Weekly summary"),
-                 weight="bold", size="lg", wrap=True),
+        FlexText(text=("GINDEE · สัปดาห์นี้" if th else "GINDEE · YOUR WEEK"),
+                 weight="bold", size="xs", color="#10A452", wrap=True),
+        FlexText(text=("สรุปสัปดาห์" if th else "Weekly summary"),
+                 weight="bold", size="xl", color="#0D1A12", wrap=True, margin="sm"),
+        _gap("lg"),
         FlexText(text=(f"เฉลี่ยอาหาร: {round(avg_food):,} kcal"
                        if th else f"Avg food: {round(avg_food):,} kcal"),
-                 size="sm", margin="sm"),
+                 size="md", weight="bold", color="#0D1A12", margin="sm"),
         FlexText(text=(f"เป้าหมาย: {round(target):,} kcal"
                        if th else f"Target: {round(target):,} kcal"),
-                 size="sm", margin="sm"),
+                 size="sm", color="#56625B", margin="sm"),
         FlexText(text=(f"🏃 ออกกำลังกาย {exercise_minutes} นาที · {exercise_kcal:,} kcal"
                        if th else
                        f"🏃 Exercise: {exercise_minutes} min · {exercise_kcal:,} kcal"),
-                 size="sm", margin="sm", color="#0C9348"),
-        FlexText(text=_balance_text(balance, lang), size="sm", margin="sm"),
-        _gap(),
-        FlexText(text=(f"💊 กินแล้ว {taken} · พลาด {missed} · รอ {upcoming}"
-                       if th else
-                       f"💊 Taken {taken} · Missed {missed} · Upcoming {upcoming}"),
-                 size="sm", margin="sm"),
+                 size="sm", margin="md", color="#0C9348", wrap=True),
+        FlexText(text=_balance_text(balance, lang), size="sm", margin="sm",
+                 color="#56625B", wrap=True),
         _gap(),
         FlexText(text=("ตัวเลขเป็นการประมาณการ ไม่ใช่คำแนะนำทางการแพทย์"
                        if th else
                        "Estimates only — not medical or dietary advice."),
-                 size="xs", color="#888888", wrap=True),
+                 size="xs", color="#86918A", wrap=True),
         FlexBox(layout="horizontal", spacing="sm", margin="md", contents=[
             FlexButton(style="primary", height="sm",
                        action=PostbackAction(
@@ -1046,8 +1047,12 @@ def week_view(event, params: dict) -> None:
                            data="action=log_month")),
         ]),
     ]
+    summary_body.append(FlexImage(
+        url=_weekly_food_image_url(user_id),
+        size="full", aspect_ratio="20:9", aspect_mode="cover", margin="lg"))
     summary_bubble = FlexBubble(
-        body=FlexBox(layout="vertical", contents=summary_body))
+        body=FlexBox(layout="vertical", contents=summary_body),
+        styles={"body": {"backgroundColor": "#FFFFFF"}})
 
     bubbles = [summary_bubble] + [_day_card(d) for d in days]
     _reply(event, FlexMessage(
@@ -1056,7 +1061,7 @@ def week_view(event, params: dict) -> None:
 
 
 def day_view(event, params: dict) -> None:
-    """Day detail: food entries + dose statuses for one calendar day."""
+    """Day detail card with food entries and exercise, without medicine data."""
     user_id = event.source.user_id
     profile, tz = _profile_or_default(user_id)
     if profile is None:
@@ -1070,11 +1075,10 @@ def day_view(event, params: dict) -> None:
         day = date.fromisoformat(raw)
     except ValueError:
         day = today
-    start_iso, end_iso = _local_day_bounds(day, tz)
+    start_iso, _ = _local_day_bounds(day, tz)
 
     entries = _fetch_entries(user_id, start_iso)
-    # Filter to this local day (eaten_at >= start is enough with until via dose;
-    # food has no upper bound here — slice by local day).
+    # Filter entries to this local day.
     day_entries = []
     tz_zone = ZoneInfo(tz)
     for row in entries:
@@ -1085,9 +1089,6 @@ def day_view(event, params: dict) -> None:
             day_entries.append(row)
     total = sum(float(r["kcal"] or 0) for r in day_entries)
     target = float(profile["daily_target_kcal"])
-
-    doses = _fetch_doses(user_id, start_iso, end_iso)
-    counts = med_day_counts(doses)
 
     day_names_th = ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์",
                     "เสาร์", "อาทิตย์"]
@@ -1121,48 +1122,6 @@ def day_view(event, params: dict) -> None:
             text=("— ยังไม่มีมื้ออาหาร" if th else "— no meals logged"),
             size="sm", margin="sm", color="#888888"))
 
-    body += [
-        _gap(),
-        FlexText(text=("💊 ยา" if th else "💊 Medicine"),
-                 weight="bold", size="md"),
-    ]
-    if doses:
-        for d in doses:
-            st = d.get("status") or ""
-            t = d.get("scheduled_for") or ""
-            try:
-                hhmm = datetime.fromisoformat(
-                    t.replace("Z", "+00:00")).astimezone(
-                    tz_zone).strftime("%H:%M")
-            except ValueError:
-                hhmm = "??:??"
-            if st == "taken":
-                icon = "✅"
-            elif st == "missed":
-                icon = "❌"
-            elif st in ("pending", "reminded"):
-                sched = datetime.fromisoformat(t.replace("Z", "+00:00"))
-                if sched.tzinfo is None:
-                    sched = sched.replace(tzinfo=timezone.utc)
-                icon = "⏳" if sched > datetime.now(timezone.utc) else "⚠️"
-            else:
-                icon = "•"
-            body.append(FlexText(
-                text=f"{icon} {d['med_name']} ({hhmm})",
-                size="sm", wrap=True, margin="sm"))
-        body.append(FlexText(
-            text=(f"กินแล้ว {counts['taken']} · "
-                  f"พลาด {counts['missed']} · "
-                  f"รอ {counts['upcoming'] + counts['not_done']}"
-                  if th else
-                  f"Taken {counts['taken']} · Missed {counts['missed']} · "
-                  f"Open {counts['upcoming'] + counts['not_done']}"),
-            size="sm", weight="bold", margin="sm"))
-    else:
-        body.append(FlexText(
-            text=("— ไม่มียา" if th else "— no medicines"),
-            size="sm", margin="sm", color="#888888"))
-
     body.append(FlexBox(
         layout="horizontal", spacing="sm", margin="md", contents=[
             FlexButton(style="primary", height="sm",
@@ -1177,7 +1136,8 @@ def day_view(event, params: dict) -> None:
 
     _reply(event, FlexMessage(
         alt_text=f"Day {day.isoformat()}",
-        contents=FlexBubble(body=FlexBox(layout="vertical", contents=body))))
+        contents=FlexBubble(body=FlexBox(layout="vertical", contents=body),
+                            styles={"body": {"backgroundColor": "#FFFFFF"}})))
 
 
 def month_view(event, params: dict) -> None:
