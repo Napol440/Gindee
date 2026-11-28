@@ -82,13 +82,24 @@ def build_image(path: str) -> None:
     img.save(path, "PNG")
 
 
+def _rich_menus(response):
+    """Normalize LINE SDK releases that return data alone or an info tuple."""
+    if isinstance(response, tuple):
+        response = response[0] if response else None
+    if isinstance(response, dict):
+        return response.get("richmenus", [])
+    if response is None:
+        return []
+    return getattr(response, "richmenus", response)
+
+
 def main(*, ensure: bool = False) -> None:
     out = Path(__file__).resolve().parents[1] / "data" / "richmenu.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     build_image(str(out))
 
     with line_client.api() as client:
-        menus = client.get_rich_menu_list()
+        menus = _rich_menus(client.get_rich_menu_list())
         existing = next((m for m in menus if m.name == RICH_MENU_NAME), None)
         if ensure and existing:
             client.set_default_rich_menu(rich_menu_id=existing.rich_menu_id)
