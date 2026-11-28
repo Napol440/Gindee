@@ -26,11 +26,13 @@ from app.config import settings
 from app.constants import (
     ACTIVITY_MULTIPLIERS,
     AGE_RANGE,
+    DETAILS_STATE_TTL_SECONDS,
     KCAL_FLOOR,
     MAX_DAILY_DEFICIT,
     ONBOARDING_STATE_TTL_SECONDS,
     STATE_LOG_ONBOARDING,
     STATE_LOG_TARGET_EDIT,
+    STATE_DETAILS_TEXT_EDIT,
     TARGET_KCAL_RANGE,
     WEIGHT_KG_RANGE,
     HEIGHT_CM_RANGE,
@@ -309,23 +311,144 @@ def open_log(event, params: dict) -> None:
 
 
 def change_details(event, params: dict) -> None:
-    """Offer profile fields that can be changed from the LINE menu."""
+    """Let the user pick one profile field to change."""
     user_id = event.source.user_id
     if _get_profile(user_id) is None:
         _start_onboarding(event, user_id)
         return
+    db.clear_state(user_id)
     th = db.get_lang(user_id) == "th"
     text = "ต้องการแก้ไขข้อมูลส่วนไหนคะ?" if th else "Which detail would you like to change?"
+    categories = ([
+        ("เพศ", "sex"), ("อายุ", "age"), ("ส่วนสูง", "height"),
+        ("น้ำหนัก", "weight"), ("ระดับกิจกรรม", "activity"),
+        ("เป้าหมายแคลอรี", "target"),
+    ] if th else [
+        ("Sex", "sex"), ("Age", "age"), ("Height", "height"),
+        ("Weight", "weight"), ("Activity level", "activity"),
+        ("Calorie target", "target"),
+    ])
     quick = QuickReply(items=[
         QuickReplyItem(action=PostbackAction(
-            label="ระดับกิจกรรม" if th else "Activity level",
-            data="action=details_activity_options")),
-        QuickReplyItem(action=PostbackAction(
-            label="เป้าหมายแคลอรี" if th else "Calorie target",
-            data="action=log_edit_target")),
+            label=label,
+            data=("action=log_edit_target" if field == "target" else
+                  f"action=details_edit_field&field={field}")))
+        for label, field in categories
     ])
     from app.line_client import safe_reply
     safe_reply(event.reply_token, [TextMessage(text=text, quick_reply=quick)])
+
+
+def details_edit_field(event, params: dict) -> None:
+    """Open only the selected profile category's editor."""
+    user_id = event.source.user_id
+    if _get_profile(user_id) is None:
+        _start_onboarding(event, user_id)
+        return
+    field = params.get("field", "")
+    if field == "activity":
+        details_activity_options(event, {})
+        return
+    if field not in {"sex", "age", "height", "weight"}:
+        return
+    if field == "sex":
+        th = db.get_lang(user_id) == "th"
+        text = "ต้องการระบุเพศเป็นอะไรคะ?" if th else "Which sex should I use for your profile?"
+        choices = ([ ("หญิง", "female"), ("ชาย", "male"), ("อื่นๆ", "other") ] if th else
+                   [("Female", "female"), ("Male", "male"), ("Other", "other")])
+        quick = QuickReply(items=[QuickReplyItem(action=PostbackAction(
+            label=label, data=f"action=details_set_value&field=sex&v={value}"))
+            for label, value in choices])
+        from app.line_client import safe_reply
+        safe_reply(event.reply_token, [TextMessage(text=text, quick_reply=quick)])
+        return
+
+    limits = {"age": AGE_RANGE, "height": HEIGHT_CM_RANGE, "weight": WEIGHT_KG_RANGE}
+    lo, hi = limits[field]
+    th = db.get_lang(user_id) == "th"
+    if field == "age":
+        prompt = (f"ส่งอายุใหม่ ({lo}-{hi} ปี)" if th else
+                  f"Send your new age ({lo}-{hi}).")
+    elif field == "height":
+        prompt = (f"ส่งส่วนสูงใหม่ ({lo:.0f}-{hi:.0f} ซม.)" if th else
+                  f"Send your new height ({lo:.0f}-{hi:.0f} cm).")
+    else:
+        prompt = (f"ส่งน้ำหนักใหม่ ({lo:.0f}-{hi:.0f} กก.)" if th else
+                  f"Send your new weight ({lo:.0f}-{hi:.0f} kg).")
+    db.set_state(user_id, STATE_DETAILS_TEXT_EDIT, {"field": field},
+                 ttl_seconds=DETAILS_STATE_TTL_SECONDS)
+    line_client_reply(event, prompt)
+
+
+def details_set_value(event, params: dict) -> None:
+    """Save one button-selected profile value (currently sex)."""
+    user_id = event.source.user_id
+    field, value = params.get("field", ""), params.get("v", "")
+    if field != "sex" or value not in {"female", "male", "other"}:
+        return
+    _save_profile_detail(event, field, value)
+
+
+def details_text_edit(event, text: str) -> None:
+    """Validate and save a single numeric profile field."""
+    user_id = event.source.user_id
+    state, data = db.get_state(user_id)
+    if state != STATE_DETAILS_TEXT_EDIT or not data:
+        return
+    field = data.get("field")
+    limits = {"age": AGE_RANGE, "height": HEIGHT_CM_RANGE, "weight": WEIGHT_KG_RANGE}
+    if field not in limits:
+        db.clear_state(user_id)
+        return
+    value = _parse_number(text)
+    lo, hi = limits[field]
+    if value is None or not lo <= value <= hi:
+        th = db.get_lang(user_id) == "th"
+        unit = {"age": " ปี" if th else " years",
+                "height": " ซม." if th else " cm",
+                "weight": " กก." if th else " kg"}[field]
+        line_client_reply(event, (f"กรุณาใส่ค่าระหว่าง {lo:g}-{hi:g}{unit}" if th else
+                                  f"Please enter a value between {lo:g} and {hi:g}{unit}."))
+        return
+    _save_profile_detail(event, field, int(value) if field == "age" else value)
+
+
+def _save_profile_detail(event, field: str, value) -> None:
+    user_id = event.source.user_id
+    profile = _get_profile(user_id)
+    if profile is None:
+        db.clear_state(user_id)
+        return
+    columns = {"sex", "age", "height_cm", "weight_kg", "activity_level"}
+    column = {"height": "height_cm", "weight": "weight_kg"}.get(field, field)
+    if column not in columns:
+        return
+    values = {"sex": profile["sex"], "age": profile["age"],
+              "height_cm": profile["height_cm"], "weight_kg": profile["weight_kg"],
+              "activity_level": profile["activity_level"]}
+    values[column] = value
+    maintenance = maintenance_calories(values["sex"], values["age"],
+                                       values["height_cm"], values["weight_kg"],
+                                       values["activity_level"])
+    target = clamp_target(float(profile["daily_target_kcal"]), values["sex"], maintenance)
+    with db.db() as conn:
+        conn.execute(
+            f"UPDATE user_profile SET {column} = ?, daily_target_kcal = ?, updated_at = ? "
+            "WHERE user_id = ?",
+            (value, round(target), int(time.time()), user_id),
+        )
+    db.clear_state(user_id)
+    th = db.get_lang(user_id) == "th"
+    names = ({"sex": "เพศ", "age": "อายุ", "height_cm": "ส่วนสูง",
+              "weight_kg": "น้ำหนัก"} if th else
+             {"sex": "Sex", "age": "Age", "height_cm": "Height", "weight_kg": "Weight"})
+    display_value = ("หญิง" if th and value == "female" else
+                     "ชาย" if th and value == "male" else
+                     "อื่นๆ" if th and value == "other" else str(value))
+    message = (f"อัปเดต{names[column]}แล้ว ✅ {display_value}\nเป้าหมายแคลอรี: {round(target):,} kcal/วัน"
+               if th else
+               f"{names[column]} updated ✅ {display_value}\nDaily calorie target: {round(target):,} kcal")
+    line_client_reply(event, message)
 
 
 def details_activity_options(event, params: dict) -> None:

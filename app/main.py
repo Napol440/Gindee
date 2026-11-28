@@ -46,6 +46,7 @@ from app.constants import (
     STATE_AWAITING_FOOD_PHOTO,
     STATE_AWAITING_EXERCISE_LOG,
     STATE_AWAITING_FORM_VIDEO,
+    STATE_DETAILS_TEXT_EDIT,
     STATE_AWAITING_MEDICINE_PHOTO,
     STATE_LOG_ONBOARDING,
     STATE_LOG_TARGET_EDIT,
@@ -133,6 +134,9 @@ def _handle_text(event: MessageEvent, user_id: str) -> None:
     state, _ = db.get_state(user_id)
     if state == STATE_LOG_ONBOARDING:
         food_log.onboard_text(event, text)
+        return
+    if state == STATE_DETAILS_TEXT_EDIT:
+        food_log.details_text_edit(event, text)
         return
     if state == STATE_LOG_TARGET_EDIT:
         food_log.set_target_text(event, text)

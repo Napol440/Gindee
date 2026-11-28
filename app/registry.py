@@ -25,6 +25,8 @@ HANDLERS: dict[str, Callable] = {
     "meal_tips": food_scan.tips,
     # My Food Log
     "change_details": food_log.change_details,
+    "details_edit_field": food_log.details_edit_field,
+    "details_set_value": food_log.details_set_value,
     "details_activity_options": food_log.details_activity_options,
     "details_set_activity": food_log.details_set_activity,
     "log_open": food_log.open_log,
