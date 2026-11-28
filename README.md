@@ -81,9 +81,11 @@ LINE Official Account bot for Thai food calorie estimation, food logging, medici
 - **Asyncio scheduler** (`app/scheduler.py`) — 60 s tick: reminders (critical, always sent), missed-dose follow-ups + caregiver nudges (quota-gated at `QUOTA_WARN_RATIO`), daily dose-event top-up, retention cleanup, 24 h video-review purge.
 - **Postback registry** (`app/registry.py`) — adding a button = new handler in a feature module + one `HANDLERS` entry + one rich-menu area in `scripts/create_rich_menu.py`.
 
-### Reply-only rule
+### LINE replies
 
-Exactly one reply per webhook event. Pushes are used only for scheduled reminders, caregiver notices, and the async result of a form-check video (the reply acknowledges that analysis started).
+Each webhook event uses at most one reply. For private messages on `/callback`, a separate push sends **Fetching...** while the bot prepares the reply. If LINE rejects the push, the bot still sends the normal reply. Scheduled reminders, caregiver notices, and form-check results also use pushes.
+
+Send **Help** to replay the welcome instructions. **Forget profile** opens a one-time confirmation to clear your profile and meal diary and sign out on all devices. You can then tap **Create profile** to start with an empty diary.
 
 ### Language
 
