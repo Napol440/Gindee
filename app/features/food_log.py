@@ -320,19 +320,18 @@ def change_details(event, params: dict) -> None:
     th = db.get_lang(user_id) == "th"
     text = "ต้องการแก้ไขข้อมูลส่วนไหนคะ?" if th else "Which detail would you like to change?"
     categories = ([
-        ("เพศ", "sex"), ("อายุ", "age"), ("ส่วนสูง", "height"),
-        ("น้ำหนัก", "weight"), ("ระดับกิจกรรม", "activity"),
-        ("เป้าหมายแคลอรี", "target"),
+        ("ส่วนสูง", "height"), ("น้ำหนัก", "weight"),
+        ("ระดับกิจกรรม", "activity"), ("เป้าหมาย", "goal"),
+        ("เพศ", "sex"), ("ชื่อ", "name"),
     ] if th else [
-        ("Sex", "sex"), ("Age", "age"), ("Height", "height"),
-        ("Weight", "weight"), ("Activity level", "activity"),
-        ("Calorie target", "target"),
+        ("Height", "height"), ("Weight", "weight"),
+        ("Activity level", "activity"), ("Goal", "goal"),
+        ("Sex", "sex"), ("Name", "name"),
     ])
     quick = QuickReply(items=[
         QuickReplyItem(action=PostbackAction(
             label=label,
-            data=("action=log_edit_target" if field == "target" else
-                  f"action=details_edit_field&field={field}")))
+            data=f"action=details_edit_field&field={field}"))
         for label, field in categories
     ])
     from app.line_client import safe_reply
@@ -349,7 +348,24 @@ def details_edit_field(event, params: dict) -> None:
     if field == "activity":
         details_activity_options(event, {})
         return
-    if field not in {"sex", "age", "height", "weight"}:
+    if field == "goal":
+        th = db.get_lang(user_id) == "th"
+        text = "ต้องการตั้งเป้าหมายแบบไหนคะ?" if th else "What is your goal?"
+        choices = ([ ("ลดน้ำหนัก", "lose"), ("รักษาน้ำหนัก", "maintain"), ("เพิ่มน้ำหนัก", "gain") ] if th else
+                   [("Lose weight", "lose"), ("Maintain weight", "maintain"), ("Gain weight", "gain")])
+        quick = QuickReply(items=[QuickReplyItem(action=PostbackAction(
+            label=label, data=f"action=details_set_value&field=goal&v={value}"))
+            for label, value in choices])
+        from app.line_client import safe_reply
+        safe_reply(event.reply_token, [TextMessage(text=text, quick_reply=quick)])
+        return
+    if field not in {"sex", "height", "weight", "name"}:
+        return
+    if field == "name":
+        th = db.get_lang(user_id) == "th"
+        db.set_state(user_id, STATE_DETAILS_TEXT_EDIT, {"field": "name"},
+                     ttl_seconds=DETAILS_STATE_TTL_SECONDS)
+        line_client_reply(event, "ส่งชื่อใหม่ได้เลยค่ะ" if th else "Send your new name.")
         return
     if field == "sex":
         th = db.get_lang(user_id) == "th"
@@ -363,13 +379,10 @@ def details_edit_field(event, params: dict) -> None:
         safe_reply(event.reply_token, [TextMessage(text=text, quick_reply=quick)])
         return
 
-    limits = {"age": AGE_RANGE, "height": HEIGHT_CM_RANGE, "weight": WEIGHT_KG_RANGE}
+    limits = {"height": HEIGHT_CM_RANGE, "weight": WEIGHT_KG_RANGE}
     lo, hi = limits[field]
     th = db.get_lang(user_id) == "th"
-    if field == "age":
-        prompt = (f"ส่งอายุใหม่ ({lo}-{hi} ปี)" if th else
-                  f"Send your new age ({lo}-{hi}).")
-    elif field == "height":
+    if field == "height":
         prompt = (f"ส่งส่วนสูงใหม่ ({lo:.0f}-{hi:.0f} ซม.)" if th else
                   f"Send your new height ({lo:.0f}-{hi:.0f} cm).")
     else:
@@ -384,9 +397,18 @@ def details_set_value(event, params: dict) -> None:
     """Save one button-selected profile value (currently sex)."""
     user_id = event.source.user_id
     field, value = params.get("field", ""), params.get("v", "")
-    if field != "sex" or value not in {"female", "male", "other"}:
+    if field == "sex" and value in {"female", "male", "other"}:
+        _save_profile_detail(event, field, value)
+    elif field == "goal" and value in {"lose", "maintain", "gain"}:
+        from app.web.api import _save_prefs
+        _save_prefs(user_id, goal=value)
+        db.clear_state(user_id)
+        th = db.get_lang(user_id) == "th"
+        label = ({"lose": "ลดน้ำหนัก", "maintain": "รักษาน้ำหนัก", "gain": "เพิ่มน้ำหนัก"}[value]
+                 if th else {"lose": "Lose weight", "maintain": "Maintain weight", "gain": "Gain weight"}[value])
+        line_client_reply(event, (f"อัปเดตเป้าหมายแล้ว ✅ {label}" if th else f"Goal updated ✅ {label}"))
+    else:
         return
-    _save_profile_detail(event, field, value)
 
 
 def details_text_edit(event, text: str) -> None:
@@ -396,7 +418,19 @@ def details_text_edit(event, text: str) -> None:
     if state != STATE_DETAILS_TEXT_EDIT or not data:
         return
     field = data.get("field")
-    limits = {"age": AGE_RANGE, "height": HEIGHT_CM_RANGE, "weight": WEIGHT_KG_RANGE}
+    if field == "name":
+        name = text.strip()
+        if not name or len(name) > 60:
+            line_client_reply(event, "กรุณาใส่ชื่อ 1-60 ตัวอักษร" if db.get_lang(user_id) == "th"
+                              else "Please enter a name between 1 and 60 characters.")
+            return
+        from app.web.api import _save_prefs
+        _save_prefs(user_id, display_name=name)
+        db.clear_state(user_id)
+        line_client_reply(event, (f"อัปเดตชื่อแล้ว ✅ {name}" if db.get_lang(user_id) == "th"
+                                  else f"Name updated ✅ {name}"))
+        return
+    limits = {"height": HEIGHT_CM_RANGE, "weight": WEIGHT_KG_RANGE}
     if field not in limits:
         db.clear_state(user_id)
         return
@@ -404,13 +438,12 @@ def details_text_edit(event, text: str) -> None:
     lo, hi = limits[field]
     if value is None or not lo <= value <= hi:
         th = db.get_lang(user_id) == "th"
-        unit = {"age": " ปี" if th else " years",
-                "height": " ซม." if th else " cm",
+        unit = {"height": " ซม." if th else " cm",
                 "weight": " กก." if th else " kg"}[field]
         line_client_reply(event, (f"กรุณาใส่ค่าระหว่าง {lo:g}-{hi:g}{unit}" if th else
                                   f"Please enter a value between {lo:g} and {hi:g}{unit}."))
         return
-    _save_profile_detail(event, field, int(value) if field == "age" else value)
+    _save_profile_detail(event, field, value)
 
 
 def _save_profile_detail(event, field: str, value) -> None:
