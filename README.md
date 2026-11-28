@@ -38,6 +38,17 @@ Medicine reminders remain in the LINE bot only; the web app doesn't show them.
 
 **Identity:** the browser generates an id stored in `localStorage` and sends it as `X-Gindee-User`. This is device-level identity for a prototype, **not authentication** — add real auth before exposing it publicly. Web users are stored as `web:<id>` and never receive LINE pushes.
 
+### Deploy the complete app on Render
+
+The repository includes `render.yaml` for deploying the web app and FastAPI backend together as one Render web service. It also provisions a persistent disk for SQLite data and uploaded meal photos.
+
+1. Push this repository, including `render.yaml`, to GitHub.
+2. In Render, choose **New → Blueprint**, connect the GitHub repository, and apply the Blueprint.
+3. Enter `OPENAI_API_KEY` when Render prompts for it. Add `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN` in the service's environment settings if you want the LINE bot enabled.
+4. Once Render provides the public service URL, set `GINDEE_BASE_URL` to that URL if you use the LINE bot's connect links. Set the LINE webhook to `https://<your-service>.onrender.com/webhook`.
+
+The service listens on Render's `$PORT` and exposes `/healthz` as its health check. Keep it as one instance: the app uses SQLite and runs its reminder scheduler inside the web process. The persistent disk keeps the database and meal photos across deploys and restarts. The Starter instance and persistent disk are paid Render resources.
+
 ### Demo mode (presentations)
 
 ```bash

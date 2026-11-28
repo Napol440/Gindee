@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: gindee
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    disk:
+      name: gindee-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DB_PATH
+        value: /var/data/bot.db
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Bangkok
+      - key: DEMO_MODE
+        value: "false"
+      - key: OPENAI_MODEL
+        value: gpt-6-luna
+      - key: OPENAI_API_KEY
+        sync: false
