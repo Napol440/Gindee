@@ -142,6 +142,7 @@ def _fake_model(monkeypatch, reply):
         assert headers["Authorization"] == "Bearer test-key"
         assert json["store"] is False
         assert json["text"]["format"]["type"] == "json_object"
+        assert "json" in json["input"][0]["content"][0]["text"].lower()
         image = next(part for part in json["input"][0]["content"] if part["type"] == "input_image")
         mime, encoded = image["image_url"].removeprefix("data:").split(";base64,", 1)
         calls.append({"mime": mime, "bytes": len(base64.b64decode(encoded))})

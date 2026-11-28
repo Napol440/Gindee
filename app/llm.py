@@ -119,7 +119,7 @@ def _openai_response(
 ) -> Optional[dict]:
     if not settings.openai_api_key:
         return None
-    content = [{"type": "input_text", "text": user_text}]
+    content = [{"type": "input_text", "text": user_text + "\n\nReturn a JSON object."}]
     if image_bytes is not None:
         content.append({
             "type": "input_image", "image_url": _image_url(image_bytes, image_mime), "detail": "auto",
