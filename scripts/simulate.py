@@ -155,6 +155,7 @@ def mock_vision_json(system_prompt, user_text, image_bytes=None,
 
 
 llm.call_vision_json = mock_vision_json
+llm.call_medicine_vision_json = mock_vision_json
 
 
 def mock_text_json(system_prompt, user_text, **kw):

@@ -45,7 +45,7 @@ The repository includes `render.yaml` for deploying the web app and FastAPI back
 1. Push this repository, including `render.yaml`, to GitHub.
 2. In Render, choose **New → Blueprint**, connect the GitHub repository, and apply the Blueprint.
 3. Enter `OPENAI_API_KEY` when Render prompts for it. Add `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN` in the service's environment settings if you want the LINE bot enabled.
-4. Once Render provides the public service URL, set `GINDEE_BASE_URL` to that URL if you use the LINE bot's connect links. Set the LINE webhook to `https://<your-service>.onrender.com/webhook`.
+4. Once Render provides the public service URL, set `GINDEE_BASE_URL` to that URL if you use the LINE bot's connect links. Set the LINE webhook to `https://<your-service>.onrender.com/callback` for Connect GinDee and the shared diary. The existing `/webhook` route serves the rich-menu bot workflows.
 
 The service listens on Render's `$PORT` and exposes `/healthz` as its health check. Keep it as one instance: the app uses SQLite and runs its reminder scheduler inside the web process. Free Render services spin down after 15 minutes without traffic and can take about a minute to wake up. Render requires a paid service for persistent disks; its free Postgres database expires after 30 days. OpenAI API usage is billed separately by OpenAI.
 
@@ -77,7 +77,7 @@ LINE Official Account bot for Thai food calorie estimation, food logging, medici
 
 - **FastAPI + line-bot-sdk v3** — reply-API driven except scheduler pushes and async form-check results.
 - **SQLite (WAL)** — migrations v1–v5 in `app/db.py`.
-- **OpenAI API** (`app/llm.py`) — Chat Completions for text and vision, Responses web search for Food Search, defensive JSON parsing and retries.
+- **OpenAI API** (`app/llm.py`) — Responses for meal descriptions, meal photos, coaching, micronutrient estimates, and Food Search. Medicine label scans and dose verification use Chat Completions. Both use `OPENAI_API_KEY` and default to `gpt-6-luna`.
 - **Asyncio scheduler** (`app/scheduler.py`) — 60 s tick: reminders (critical, always sent), missed-dose follow-ups + caregiver nudges (quota-gated at `QUOTA_WARN_RATIO`), daily dose-event top-up, retention cleanup, 24 h video-review purge.
 - **Postback registry** (`app/registry.py`) — adding a button = new handler in a feature module + one `HANDLERS` entry + one rich-menu area in `scripts/create_rich_menu.py`.
 

@@ -65,21 +65,22 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     monkeypatch.setenv("GINDEE_BASE_URL", "https://gindee.test")
     monkeypatch.delenv("GINDEE_SYNC_SECRET", raising=False)
     monkeypatch.setattr(config.settings, "demo_mode", True)
-    monkeypatch.setattr(config.settings, "openai_api_key", "")
-    monkeypatch.setattr(config.settings, "gemini_coach_api_key", "gemini-test-key")
+    monkeypatch.setattr(config.settings, "openai_api_key", "openai-test-key")
 
-    def gemini_reply(url, *, headers, json, timeout):
-        assert url.startswith("https://generativelanguage.googleapis.com/")
-        assert headers["x-goog-api-key"] == "gemini-test-key"
-        prompt = json["contents"][0]["parts"][0]["text"]
+    def openai_reply(url, *, headers, json, timeout):
+        assert url == "https://api.openai.com/v1/responses"
+        assert headers["Authorization"] == "Bearer openai-test-key"
+        prompt = json["input"][0]["content"][0]["text"]
         tip = ("Ask for extra bean sprouts." if "Pad Thai" in prompt
                else "Add vegetables to the soup.")
-        return httpx.Response(
-            200, request=httpx.Request("POST", url),
-            json={"candidates": [{"content": {"parts": [{"text": '{"tip": "' + tip + '"}'}]}}]},
-        )
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "status": "completed",
+            "output": [{"type": "message", "content": [
+                {"type": "output_text", "text": '{"tip": "' + tip + '"}'},
+            ]}],
+        })
 
-    monkeypatch.setattr(llm.httpx, "post", gemini_reply)
+    monkeypatch.setattr(llm.httpx, "post", openai_reply)
     db.init_db()
     db.set_lang(UID, "en")
     client = TestClient(app, base_url="https://gindee.test")
