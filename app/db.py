@@ -394,6 +394,11 @@ def _migration_v14_line_profile_reset(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_v15_line_connection(conn: sqlite3.Connection) -> None:
+    conn.execute("CREATE TABLE line_connection (user_id TEXT PRIMARY KEY)")
+    conn.execute("INSERT INTO line_connection SELECT DISTINCT user_id FROM line_web_session")
+
+
 MIGRATIONS = [
     ("v1_foundation", _migration_v1_foundation),
     ("v2_food_log", _migration_v2_food_log),
@@ -410,6 +415,7 @@ MIGRATIONS = [
     ("v13_line_sync", _migration_v13_line_sync),
     ("v14_web_auth", _migration_v14_web_auth),
     ("v14_line_profile_reset", _migration_v14_line_profile_reset),
+    ("v15_line_connection", _migration_v15_line_connection),
 ]
 
 
@@ -624,6 +630,7 @@ def delete_all_user_data(user_id: str) -> None:
         conn.execute("DELETE FROM pending_scan WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM line_web_link WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM line_web_session WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM line_connection WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM line_meal_draft WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM line_profile_reset WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM user_state WHERE user_id = ?", (user_id,))

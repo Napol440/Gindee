@@ -36,7 +36,7 @@ def test_cross_platform(tmp_path, monkeypatch):
     assert web.post("/api/line/session", json={"token": token}).status_code == 200
     assert web.post("/api/line/session", json={"token": token}).status_code == 410
     assert web.get("/api/me").json()["line_connected"]
-    assert not guest.get("/api/me").json()["line_connected"]
+    assert guest.get("/api/me").status_code == 401
 
     async def estimate(*args):
         return {"is_food": True, "items": [MEAL]}
@@ -51,7 +51,7 @@ def test_cross_platform(tmp_path, monkeypatch):
     assert bot.post("/api/line/confirm/123").json()["already_logged"]
     assert bot.post("/api/line/confirm/124").json()["ids"]
     assert len(web.get("/api/day").json()["entries"]) == 2
-    assert guest.get("/api/day").json()["entries"] == []
+    assert guest.get("/api/day").status_code == 401
 
     assert web.post("/api/log", json={"slot": "lunch", "items": [{**MEAL, "name_en": "Website lunch"}]}).status_code == 200
     summary = bot.get("/api/line/day").json()
@@ -60,6 +60,15 @@ def test_cross_platform(tmp_path, monkeypatch):
     assert summary["totals"]["kcal"] == 1200
     assert web.delete("/api/line/session").status_code == 200
     assert web.get("/api/day").status_code == 401
+    assert line_sync.is_connected(UID)
+
+    token = bot.post("/api/line/link").json()["token"]
+    assert web.post("/api/line/session", json={"token": token}).status_code == 200
+    with db.db() as conn:
+        conn.execute("UPDATE line_web_session SET expires = 0 WHERE user_id = ?", (UID,))
+    db.init_db()
+    assert web.get("/api/day").status_code == 401
+    assert line_sync.is_connected(UID)
 
 
 def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
@@ -132,11 +141,18 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
 
     assert client.post("/callback", content=b"{}", headers={"X-Line-Signature": "bad"}).status_code == 401
     assert not replies
+    verification = b'{"events":[]}'
+    signature = hmac.new(config.settings.line_channel_secret.encode(), verification, hashlib.sha256)
+    assert client.post("/callback", content=verification, headers={
+        "X-Line-Signature": base64.b64encode(signature.digest()).decode(),
+    }).status_code == 200
+    assert not replies and not pushes
     welcome = callback("follow", follow={"isUnblocked": False})
     assert "🥗 Hello! I’m your personal nutrition assistant." in welcome.text
     assert "Tap Connect GinDee" in welcome.text
     assert "Tap Log meal" in welcome.text and "send Today" in welcome.text
     assert welcome.quick_reply.items[0].action.label == "Connect GinDee"
+    assert welcome.quick_reply.items[-1].action.label == "Open GinDee"
 
     help_reply = callback("message", message={"type": "text", "id": "100", "text": "Help"})
     assert help_reply.text == welcome.text
@@ -148,7 +164,10 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     token = uri.split("=", 1)[1]
     assert client.post("/api/line/session", json={"token": token}).status_code == 200
     assert phone_browser.post("/api/line/session", json={"token": token}).status_code == 410
-    phone_link = callback("message", message={"type": "text", "id": "106", "text": "Connect GinDee"})
+    unblocked = callback("follow", follow={"isUnblocked": True})
+    assert "Tap Open GinDee" in unblocked.text
+    assert "Connect GinDee" not in [item.action.label for item in unblocked.quick_reply.items]
+    phone_link = callback("message", message={"type": "text", "id": "106", "text": "Open GinDee"})
     phone_token = phone_link.quick_reply.items[0].action.uri.split("=", 1)[1]
     assert phone_browser.post("/api/line/session", json={"token": phone_token}).status_code == 200
     teammate = {"type": "user", "userId": "U" + "b" * 32}
@@ -197,6 +216,13 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
             "type": "image", "id": "121", "contentProvider": {"type": "line"},
         })
         assert slow_photo_reply.text.endswith("\n\nTip: " + website_tip)
+        redelivered = callback("message", deliveryContext={"isRedelivery": True},
+                               message={"type": "text", "id": "120", "text": "Pad Thai"})
+        assert redelivered.text.startswith("KinDee Estimate")
+        start = callback("message", message={"type": "text", "id": "125", "text": "/start"})
+        assert "Tap Open GinDee" in start.text
+        typed_log = callback("message", message={"type": "text", "id": "126", "text": "Log meal"})
+        assert "under a KinDee estimate" in typed_log.text
     assert client.get("/api/day").json()["entries"] == []
     log_action = estimate_reply.quick_reply.items[0].action.data
     assert "Added" in callback("postback", postback={"data": log_action}).text
@@ -223,7 +249,9 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     assert "Teammate lunch" not in summary.text
     actions = [item.action.label for item in summary.quick_reply.items]
     assert "Connect GinDee" not in actions
-    assert "Sign out" in actions
+    assert "Open GinDee" in actions
+    assert "Forget profile" in actions
+    assert "Sign out" not in actions
     teammate_summary = callback("message", source=teammate,
                                 message={"type": "text", "id": "108", "text": "Today's summary"})
     assert "Teammate lunch" in teammate_summary.text
@@ -242,7 +270,9 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     assert phone_browser.get("/api/me").json()["line_connected"]
     assert phone_browser.delete("/api/line/session").status_code == 200
     reconnect = callback("message", message={"type": "text", "id": "105", "text": "Today's summary"})
-    assert reconnect.quick_reply.items[0].action.label == "Connect GinDee"
+    assert "Connect GinDee" not in [item.action.label for item in reconnect.quick_reply.items]
+    assert reconnect.quick_reply.items[-1].action.label == "Open GinDee"
+    assert line_sync.is_connected(UID)
 
 
     def profile_link(message_id, expected_action):
@@ -263,19 +293,14 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     assert phone_browser.post("/api/line/session", json={"token": second_session}).status_code == 200
     pending_link = profile_link("112", "Edit profile")
 
-    confirmation = callback("message", message={"type": "text", "id": "113", "text": "Sign out"})
-    assert "all devices" in confirmation.text
+    legacy_command = callback("message", message={"type": "text", "id": "113", "text": "Sign out"})
+    assert "use Forget profile" in legacy_command.text
+    legacy_button = callback("postback", postback={"data": "gindee:signout"})
+    assert "use Forget profile" in legacy_button.text
     assert client.get("/api/me").json()["line_connected"]
-    sign_out_action = confirmation.quick_reply.items[0].action.data
-    signed_out = callback("postback", postback={"data": sign_out_action})
-    assert "Signed out" in signed_out.text
-    assert client.get("/api/me").json()["detail"] == "line_session_expired"
-    assert phone_browser.get("/api/me").json()["detail"] == "line_session_expired"
+    assert phone_browser.get("/api/me").json()["line_connected"]
     assert teammate_browser.get("/api/me").json()["line_connected"]
-    assert phone_browser.post("/api/line/session", json={"token": pending_link}).status_code == 410
-
-    new_link = profile_link("114", "Edit profile")
-    assert client.post("/api/line/session", json={"token": new_link}).status_code == 200
+    assert line_sync.is_connected(UID)
     assert client.get("/api/me").json()["prefs"]["display_name"] == "Test diary"
     assert len(client.get("/api/day").json()["entries"]) == 3
 
@@ -294,6 +319,10 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     reset = callback("postback", postback={"data": reset_action})
     assert "profile and diary have been reset" in reset.text
     assert "Create profile" in [item.action.label for item in reset.quick_reply.items]
+    assert "Open GinDee" in [item.action.label for item in reset.quick_reply.items]
+    assert not line_sync.is_connected(UID)
+    assert phone_browser.get("/api/me").json()["detail"] == "line_session_expired"
+    assert phone_browser.post("/api/line/session", json={"token": pending_link}).status_code == 410
     assert client.get("/api/me").json()["detail"] == "line_session_expired"
     assert teammate_browser.get("/api/me").json()["line_connected"]
 
@@ -302,6 +331,7 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     fresh_user = client.get("/api/me").json()
     assert not fresh_user["onboarded"] and fresh_user["prefs"]["display_name"] == ""
     assert client.get("/api/day").json()["entries"] == []
+    assert line_sync.is_connected(UID)
     assert client.post("/api/log", json={
         "slot": "lunch", "items": [{**MEAL, "name_en": "New diary lunch"}],
     }).status_code == 200
