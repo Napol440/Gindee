@@ -83,7 +83,7 @@ LINE Official Account bot for Thai food calorie estimation, food logging, medici
 
 ### LINE replies
 
-Each webhook event uses at most one reply. For private messages on `/callback`, a separate push sends **Fetching...** while the bot prepares the reply. If LINE rejects the push, the bot still sends the normal reply. Scheduled reminders, caregiver notices, and form-check results also use pushes.
+Each webhook event uses at most one reply. On `/callback`, private meal photos and descriptions get a separate **Fetching...** push only if the estimate and tip are still processing after two seconds. Commands and button taps skip the acknowledgement. If LINE rejects the push, the bot still sends the normal reply. Scheduled reminders, caregiver notices, and form-check results also use pushes.
 
 Send **Help** to replay the welcome instructions. **Forget profile** opens a one-time confirmation to clear your profile and meal diary and sign out on all devices. You can then tap **Create profile** to start with an empty diary.
 

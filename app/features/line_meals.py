@@ -35,6 +35,7 @@ WELCOME = (
     "Send Help any time to see these steps again."
 )
 COACH_TIP_TIMEOUT = 15
+FETCHING_DELAY = 2.0
 
 
 def _reply(text, *actions):
@@ -93,14 +94,32 @@ def _download_image(message_id):
     return UploadFile(BytesIO(response.data), headers=Headers({"content-type": mime}))
 
 
+async def _estimate_photo(message_id, user_id):
+    image = await run_in_threadpool(_download_image, message_id)
+    try:
+        return await line_sync.scan_photo(message_id, image, user_id)
+    finally:
+        await image.close()
+
+
+async def _meal_reply_with_status(message_id, user_id, estimate):
+    result = asyncio.create_task(_meal_reply(message_id, user_id, estimate))
+    try:
+        await asyncio.wait({result}, timeout=FETCHING_DELAY)
+        if not result.done():
+            # A push preserves the reply token for the estimate and stays ahead of the final reply.
+            await run_in_threadpool(line_client.safe_push, user_id, [_reply("Fetching...")])
+        return await result
+    finally:
+        if not result.done():
+            result.cancel()
+            await asyncio.gather(result, return_exceptions=True)
+
+
 async def _message_reply(message, user_id):
     if isinstance(message, ImageMessageContent):
-        image = await run_in_threadpool(_download_image, message.id)
-        try:
-            result = await line_sync.scan_photo(message.id, image, user_id)
-        finally:
-            await image.close()
-    elif isinstance(message, TextMessageContent):
+        return await _meal_reply_with_status(message.id, user_id, _estimate_photo(message.id, user_id))
+    if isinstance(message, TextMessageContent):
         text = message.text.strip()
         command = text.casefold()
         if command in {"help", "start"}:
@@ -138,10 +157,12 @@ async def _message_reply(message, user_id):
         if len(food) < 2:
             return _reply(SEND_MEAL)
         body = line_sync.DescribeIn(text=food[:300], message_id=message.id)
-        result = await line_sync.estimate_text(body, user_id)
-    else:
-        return _reply(SEND_MEAL)
+        return await _meal_reply_with_status(message.id, user_id, line_sync.estimate_text(body, user_id))
+    return _reply(SEND_MEAL)
 
+
+async def _meal_reply(message_id, user_id, estimate):
+    result = await estimate
     if result.get("already_logged"):
         return _reply("Already in your GinDee diary.")
     if not result["is_food"]:
@@ -160,7 +181,7 @@ async def _message_reply(message, user_id):
             lines.extend(("", f"{label}: {coaching['tip']}"))
     except (HTTPException, TimeoutError) as exc:
         logger.info("LINE meal tip unavailable (%s)", type(exc).__name__)
-    return _reply("\n".join(lines), PostbackAction(label="Log meal", data=f"gindee:log:{message.id}"))
+    return _reply("\n".join(lines), PostbackAction(label="Log meal", data=f"gindee:log:{message_id}"))
 
 
 async def handle_event(event):
@@ -177,8 +198,6 @@ async def handle_event(event):
             if not isinstance(event.source, UserSource) or not event.source.user_id:
                 reply = _reply("Please message me in a one-to-one chat.")
             elif isinstance(event, MessageEvent):
-                # Keep the one-use reply token for the actual result, even if the acknowledgement fails.
-                await run_in_threadpool(line_client.safe_push, event.source.user_id, [_reply("Fetching...")])
                 reply = await _message_reply(event.message, event.source.user_id)
             elif (event.postback.data or "").startswith(PROFILE_RESET_PREFIX):
                 token = event.postback.data.removeprefix(PROFILE_RESET_PREFIX)
