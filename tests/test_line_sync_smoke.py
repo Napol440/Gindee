@@ -140,6 +140,8 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
 
     help_reply = callback("message", message={"type": "text", "id": "100", "text": "Help"})
     assert help_reply.text == welcome.text
+    slash_help = callback("message", message={"type": "text", "id": "119", "text": "/help"})
+    assert slash_help.text == welcome.text
     connect = callback("message", message={"type": "text", "id": "101", "text": "Connect GinDee"})
     uri = connect.quick_reply.items[0].action.uri
     assert uri.startswith("https://gindee.test/#line-link=")
@@ -167,24 +169,30 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     assert estimate_reply.text.startswith("KinDee Estimate\nPad Thai")
     assert estimate_reply.text.endswith("\n\nTip: " + website_tip)
 
-    async def slow_estimate(*args):
+    async def slow_nonfood(*args):
         await asyncio.sleep(0.08)
-        return await estimate(*args)
+        return {"is_food": False, "items": []}
 
     with monkeypatch.context() as slow:
         slow.setattr(line_meals, "FETCHING_DELAY", 0.02)
-        slow.setattr(line_sync.api, "estimate_text", slow_estimate)
+        slow.setattr(line_sync.api, "estimate_text", slow_nonfood)
+        nonfood_reply = callback("message", message={"type": "text", "id": "124", "text": "Hello there"})
+        assert "couldn't identify a meal" in nonfood_reply.text
+        unknown = callback("message", message={"type": "text", "id": "122", "text": "/unknown"})
+        assert "recognize that command" in unknown.text
+
+    coach = line_sync.api.coach
+
+    async def slow_coach(*args):
+        await asyncio.sleep(0.08)
+        return await coach(*args)
+
+    with monkeypatch.context() as slow:
+        slow.setattr(line_meals, "FETCHING_DELAY", 0.02)
+        slow.setattr(line_sync.api, "coach", slow_coach)
         slow_reply = callback("message", expect_fetching=True,
                               message={"type": "text", "id": "120", "text": "Pad Thai"})
         assert slow_reply.text.endswith("\n\nTip: " + website_tip)
-
-    async def slow_scan(*args):
-        await asyncio.sleep(0.08)
-        return await scan(*args)
-
-    with monkeypatch.context() as slow:
-        slow.setattr(line_meals, "FETCHING_DELAY", 0.02)
-        slow.setattr(line_sync.api, "scan_food", slow_scan)
         slow_photo_reply = callback("message", expect_fetching=True, message={
             "type": "image", "id": "121", "contentProvider": {"type": "line"},
         })

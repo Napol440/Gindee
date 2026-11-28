@@ -103,9 +103,17 @@ async def _estimate_photo(message_id, user_id):
 
 
 async def _meal_reply_with_status(message_id, user_id, estimate):
-    result = asyncio.create_task(_meal_reply(message_id, user_id, estimate))
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + FETCHING_DELAY
+    estimate_result = await estimate
+    if estimate_result.get("already_logged"):
+        return _reply("Already in your GinDee diary.")
+    if not estimate_result["is_food"]:
+        return _reply("GinDee couldn't identify a meal. Try a clearer photo or description.")
+
+    result = asyncio.create_task(_meal_reply(message_id, user_id, estimate_result["items"]))
     try:
-        await asyncio.wait({result}, timeout=FETCHING_DELAY)
+        await asyncio.wait({result}, timeout=max(0, deadline - loop.time()))
         if not result.done():
             # A push preserves the reply token for the estimate and stays ahead of the final reply.
             await run_in_threadpool(line_client.safe_push, user_id, [_reply("Fetching...")])
@@ -121,7 +129,7 @@ async def _message_reply(message, user_id):
         return await _meal_reply_with_status(message.id, user_id, _estimate_photo(message.id, user_id))
     if isinstance(message, TextMessageContent):
         text = message.text.strip()
-        command = text.casefold()
+        command = text.casefold().removeprefix("/").strip()
         if command in {"help", "start"}:
             return await _diary_reply(user_id, WELCOME, SUMMARY)
         if command == "connect gindee":
@@ -153,6 +161,8 @@ async def _message_reply(message, user_id):
             return await _diary_reply(user_id, "\n".join(lines))
         if command.startswith("goal="):
             return await _diary_reply(user_id, "You can set your nutrition goal in GinDee.")
+        if text.startswith("/"):
+            return _reply("I don’t recognize that command. Send Help to see what I can do.")
         food = text.partition("|")[0].strip()
         if len(food) < 2:
             return _reply(SEND_MEAL)
@@ -161,13 +171,7 @@ async def _message_reply(message, user_id):
     return _reply(SEND_MEAL)
 
 
-async def _meal_reply(message_id, user_id, estimate):
-    result = await estimate
-    if result.get("already_logged"):
-        return _reply("Already in your GinDee diary.")
-    if not result["is_food"]:
-        return _reply("GinDee couldn't identify a meal. Try a clearer photo or description.")
-    items = result["items"]
+async def _meal_reply(message_id, user_id, items):
     lines = ["KinDee Estimate"]
     lines.extend(f"{item['name_en']} · {_nutrition(item)}" for item in items)
     lang = await run_in_threadpool(db.get_lang, user_id)
