@@ -357,6 +357,14 @@ def _migration_v13_line_sync(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_v14_line_profile_reset(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS line_profile_reset (
+            user_id TEXT PRIMARY KEY, token TEXT NOT NULL, expires INTEGER NOT NULL
+        )"""
+    )
+
+
 MIGRATIONS = [
     ("v1_foundation", _migration_v1_foundation),
     ("v2_food_log", _migration_v2_food_log),
@@ -371,6 +379,7 @@ MIGRATIONS = [
     ("v11_allergies_photos", _migration_v11_allergies_photos),
     ("v12_photo_credit", _migration_v12_photo_credit),
     ("v13_line_sync", _migration_v13_line_sync),
+    ("v14_line_profile_reset", _migration_v14_line_profile_reset),
 ]
 
 
@@ -586,6 +595,7 @@ def delete_all_user_data(user_id: str) -> None:
         conn.execute("DELETE FROM line_web_link WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM line_web_session WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM line_meal_draft WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM line_profile_reset WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM user_state WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM contact_link WHERE user_id = ? OR contact_user_id = ?",
                      (user_id, user_id))

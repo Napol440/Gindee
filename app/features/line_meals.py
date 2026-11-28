@@ -22,14 +22,17 @@ CONNECT = MessageAction(label="Connect GinDee", text="Connect GinDee")
 CREATE_PROFILE = MessageAction(label="Create profile", text="Profile")
 EDIT_PROFILE = MessageAction(label="Edit profile", text="Profile")
 SIGN_OUT = MessageAction(label="Sign out", text="Sign out")
+FORGET_PROFILE = MessageAction(label="Forget profile", text="Forget profile")
+PROFILE_RESET_PREFIX = "gindee:forget-profile:"
 CONFIRM_SIGN_OUT = PostbackAction(label="Sign out all devices", data="gindee:signout")
 SUMMARY = MessageAction(label="Today's summary", text="Today's summary")
 SEND_MEAL = "Send a food photo or describe what you ate."
 WELCOME = (
     "🥗 Hello! I’m your personal nutrition assistant.\n\n"
-    "✨ First, connect to GinDee to sync your data\n\n"
-    "📸 Next, send a photo of your meal or describe what you're eating.\n\n"
-    "💪 I’ll approximate the nutrition and share tips to help you stay on track!"
+    "✨ Tap Connect GinDee to sync your diary with the website.\n"
+    "📸 Send a meal photo or type what you ate for a nutrition estimate and a tip.\n"
+    "✅ Tap Log meal to save it, or send Today to see what you’ve logged.\n\n"
+    "Send Help any time to see these steps again."
 )
 COACH_TIP_TIMEOUT = 15
 
@@ -48,9 +51,10 @@ async def _profile_action(user_id):
 async def _diary_reply(user_id, text, *actions):
     active = await run_in_threadpool(line_sync.has_active_session, user_id)
     profile = await _profile_action(user_id)
+    profile_actions = (profile, FORGET_PROFILE) if profile is EDIT_PROFILE else (profile,)
     if active:
-        return _reply(text, *actions, profile, SIGN_OUT)
-    return _reply(text, CONNECT, *actions, profile)
+        return _reply(text, *actions, *profile_actions, SIGN_OUT)
+    return _reply(text, CONNECT, *actions, *profile_actions)
 
 
 async def _website_link(user_id, *, profile=False):
@@ -99,10 +103,20 @@ async def _message_reply(message, user_id):
     elif isinstance(message, TextMessageContent):
         text = message.text.strip()
         command = text.casefold()
+        if command in {"help", "start"}:
+            return await _diary_reply(user_id, WELCOME, SUMMARY)
         if command == "connect gindee":
             return await _website_link(user_id)
         if command in {"profile", "create profile", "edit profile"}:
             return await _website_link(user_id, profile=True)
+        if command == "forget profile":
+            token = await run_in_threadpool(line_sync.request_profile_reset, user_id)
+            return _reply(
+                "Permanently delete your GinDee profile, saved meals and meal photos, and sign out on all devices? "
+                "This gives you an empty diary. Exercise and medicine records stay saved. "
+                "This confirmation expires in five minutes.",
+                PostbackAction(label="Confirm reset", data=PROFILE_RESET_PREFIX + token),
+            )
         if command == "sign out":
             return _reply(
                 "Sign out of the GinDee website on all devices? Your profile and meals will be saved.",
@@ -163,7 +177,19 @@ async def handle_event(event):
             if not isinstance(event.source, UserSource) or not event.source.user_id:
                 reply = _reply("Please message me in a one-to-one chat.")
             elif isinstance(event, MessageEvent):
+                # Keep the one-use reply token for the actual result, even if the acknowledgement fails.
+                await run_in_threadpool(line_client.safe_push, event.source.user_id, [_reply("Fetching...")])
                 reply = await _message_reply(event.message, event.source.user_id)
+            elif (event.postback.data or "").startswith(PROFILE_RESET_PREFIX):
+                token = event.postback.data.removeprefix(PROFILE_RESET_PREFIX)
+                reset = await run_in_threadpool(line_sync.forget_profile, event.source.user_id, token)
+                if reset:
+                    reply = await _diary_reply(
+                        event.source.user_id, "Your profile and diary have been reset. Tap Create profile to start again.",
+                    )
+                else:
+                    reply = _reply("This reset confirmation is no longer valid. Tap Forget profile to try again.",
+                                   FORGET_PROFILE)
             elif event.postback.data == CONFIRM_SIGN_OUT.data:
                 await run_in_threadpool(line_sync.revoke_user_sessions, event.source.user_id)
                 reply = await _diary_reply(event.source.user_id, "Signed out of GinDee on all devices.")

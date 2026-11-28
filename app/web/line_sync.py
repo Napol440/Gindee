@@ -44,10 +44,65 @@ def has_active_session(user_id: str) -> bool:
         ).fetchone() is not None
 
 
+def _revoke_user_sessions(conn, user_id: str) -> None:
+    conn.execute("DELETE FROM line_web_session WHERE user_id = ?", (user_id,))
+    conn.execute("DELETE FROM line_web_link WHERE user_id = ?", (user_id,))
+
+
 def revoke_user_sessions(user_id: str) -> None:
     with db.db() as conn:
-        conn.execute("DELETE FROM line_web_session WHERE user_id = ?", (user_id,))
-        conn.execute("DELETE FROM line_web_link WHERE user_id = ?", (user_id,))
+        _revoke_user_sessions(conn, user_id)
+
+
+def request_profile_reset(user_id: str) -> str:
+    token = secrets.token_urlsafe(24)
+    now = int(time.time())
+    with db.db() as conn:
+        conn.execute("DELETE FROM line_profile_reset WHERE expires <= ?", (now,))
+        conn.execute(
+            """INSERT INTO line_profile_reset (user_id, token, expires) VALUES (?, ?, ?)
+               ON CONFLICT(user_id) DO UPDATE SET token = excluded.token, expires = excluded.expires""",
+            (user_id, _digest(token), now + LINK_TTL),
+        )
+    return token
+
+
+def forget_profile(user_id: str, token: str) -> bool:
+    """Consume one reset confirmation and clear the user's profile and meal diary."""
+    with db.db() as conn:
+        confirmed = conn.execute(
+            """DELETE FROM line_profile_reset WHERE user_id = ? AND token = ? AND expires > ?
+               RETURNING user_id""",
+            (user_id, _digest(token), int(time.time())),
+        ).fetchone()
+        if confirmed is None:
+            return False
+        photos_to_remove = conn.execute(
+            """SELECT DISTINCT photo.file FROM meal_photo AS photo WHERE photo.user_id = ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM meal_photo AS other WHERE other.file = photo.file AND other.user_id != ?
+               )""",
+            (user_id, user_id),
+        ).fetchall()
+        conn.execute("DELETE FROM meal_photo WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM food_log WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM pending_scan WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM line_meal_draft WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM nutrient_report WHERE user_id = ?", (user_id,))
+        conn.execute("UPDATE meal_plan SET logged_entry_id = NULL WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM user_profile WHERE user_id = ?", (user_id,))
+        conn.execute(
+            """UPDATE user_prefs SET display_name = NULL, goal = 'maintain', goal_weight_kg = NULL,
+                 nationality = NULL, conditions = '[]', allergies = '[]', allergy_other = NULL,
+                 protein_goal_g = NULL, updated_at = ?
+               WHERE user_id = ?""",
+            (int(time.time()), user_id),
+        )
+        _revoke_user_sessions(conn, user_id)
+    from app.web import photos
+    for row in photos_to_remove:
+        photos.remove_file(row["file"])
+    return True
 
 
 def _bot_user(authorization: str = Header(default=""),
