@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gindee</title>
+<meta name="description" content="Gindee (กินดี): Thai food calorie tracking, meal scanning and medicine reminders.">
+<meta name="theme-color" content="#F5F2E9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171B17" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/static/favicon.svg?v=7" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css?v=33">
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+<header class="nav" id="nav">
+  <div class="nav-in">
+    <a class="brand" href="#/today" aria-label="Gindee home"><span class="logo" aria-hidden="true"></span><span>Gin<b>dee</b></span></a>
+    <nav class="links" id="links" aria-label="Main"></nav>
+    <div class="nav-r" id="navr"></div>
+  </div>
+  <div class="dayline" aria-hidden="true"><i id="dayline"></i></div>
+</header>
+<main id="view" tabindex="-1"></main>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div id="modal"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<input type="file" id="file" accept="image/*" capture="environment" hidden>
+<footer class="foot"><div class="wrap" id="foot"></div></footer>
+<script src="/static/app.js?v=32"></script>
+</body>
+</html>

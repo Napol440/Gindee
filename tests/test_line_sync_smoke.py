@@ -1,0 +1,233 @@
+import base64
+import hashlib
+import hmac
+import json
+from contextlib import nullcontext
+from types import SimpleNamespace
+
+import httpx
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from app import config, db, line_client, llm
+from app.main import app
+from app.web import line_sync
+
+UID = "U" + "a" * 32
+BOT = {"Authorization": "Bearer test-secret", "X-Line-User": UID}
+MEAL = {
+    "name_en": "Pad Thai", "name_th": "", "kcal": 400, "grams": 200,
+    "protein_g": 12, "carbs_g": 50, "fat_g": 10, "source": "thai_table",
+}
+
+
+def test_cross_platform(tmp_path, monkeypatch):
+    monkeypatch.setattr(config.settings, "db_path", str(tmp_path / "sync.db"))
+    monkeypatch.setenv("GINDEE_SYNC_SECRET", "test-secret")
+    db.init_db()
+    web = TestClient(app, base_url="https://gindee.test")
+    guest = TestClient(app, base_url="https://gindee.test", headers={"X-Gindee-User": UID})
+    bot = TestClient(app, base_url="https://gindee.test", headers=BOT)
+
+    assert guest.post("/api/line/link", headers={"X-Line-User": UID}).status_code == 401
+    token = bot.post("/api/line/link").json()["token"]
+    assert web.post("/api/line/session", json={"token": token}).status_code == 200
+    assert web.post("/api/line/session", json={"token": token}).status_code == 410
+    assert web.get("/api/me").json()["line_connected"]
+    assert not guest.get("/api/me").json()["line_connected"]
+
+    async def estimate(*args):
+        return {"is_food": True, "items": [MEAL]}
+
+    monkeypatch.setattr(line_sync.api, "estimate_text", estimate)
+    monkeypatch.setattr(line_sync.api, "scan_food", estimate)
+    assert bot.post("/api/line/estimate", json={"message_id": "123", "text": "Pad Thai"}).json()["items"]
+    assert bot.post("/api/line/scan/124", files={"file": ("test.jpg", b"image", "image/jpeg")}).json()["items"]
+    assert web.get("/api/day").json()["entries"] == []
+    assert bot.post("/api/line/confirm/123", headers={"X-Line-User": "U" + "b" * 32}).status_code == 404
+    assert bot.post("/api/line/confirm/123").json()["ids"]
+    assert bot.post("/api/line/confirm/123").json()["already_logged"]
+    assert bot.post("/api/line/confirm/124").json()["ids"]
+    assert len(web.get("/api/day").json()["entries"]) == 2
+    assert guest.get("/api/day").json()["entries"] == []
+
+    assert web.post("/api/log", json={"slot": "lunch", "items": [{**MEAL, "name_en": "Website lunch"}]}).status_code == 200
+    summary = bot.get("/api/line/day").json()
+    assert len(summary["entries"]) == 3
+    assert any(row["name_en"] == "Website lunch" for row in summary["entries"])
+    assert summary["totals"]["kcal"] == 1200
+    assert web.delete("/api/line/session").status_code == 200
+    assert web.get("/api/day").status_code == 401
+
+
+def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
+    monkeypatch.setattr(config.settings, "db_path", str(tmp_path / "direct.db"))
+    monkeypatch.setenv("GINDEE_BASE_URL", "https://gindee.test")
+    monkeypatch.delenv("GINDEE_SYNC_SECRET", raising=False)
+    monkeypatch.setattr(config.settings, "demo_mode", True)
+    monkeypatch.setattr(config.settings, "openrouter_api_key", "")
+    monkeypatch.setattr(config.settings, "gemini_coach_api_key", "gemini-test-key")
+
+    def gemini_reply(url, *, headers, json, timeout):
+        assert url.startswith("https://generativelanguage.googleapis.com/")
+        assert headers["x-goog-api-key"] == "gemini-test-key"
+        prompt = json["contents"][0]["parts"][0]["text"]
+        tip = ("Ask for extra bean sprouts." if "Pad Thai" in prompt
+               else "Add vegetables to the soup.")
+        return httpx.Response(
+            200, request=httpx.Request("POST", url),
+            json={"candidates": [{"content": {"parts": [{"text": '{"tip": "' + tip + '"}'}]}}]},
+        )
+
+    monkeypatch.setattr(llm.httpx, "post", gemini_reply)
+    db.init_db()
+    db.set_lang(UID, "en")
+    client = TestClient(app, base_url="https://gindee.test")
+    phone_browser = TestClient(app, base_url="https://gindee.test")
+    teammate_browser = TestClient(app, base_url="https://gindee.test")
+    replies = []
+    monkeypatch.setattr(line_client, "safe_reply", lambda token, messages: replies.extend(messages))
+
+    async def estimate(*args):
+        return {"is_food": True, "items": [MEAL]}
+
+    async def scan(file, user_id):
+        assert file.content_type == "image/jpeg"
+        assert await file.read() == b"image"
+        return await estimate()
+
+    blob = SimpleNamespace(get_message_content_with_http_info=lambda *args, **kwargs:
+                           SimpleNamespace(data=b"image", headers={"Content-Type": "image/jpeg"}))
+    monkeypatch.setattr(line_client, "blob_api", lambda: nullcontext(blob))
+    monkeypatch.setattr(line_sync.api, "estimate_text", estimate)
+    monkeypatch.setattr(line_sync.api, "scan_food", scan)
+
+    def callback(event_type, **fields):
+        event = {
+            "type": event_type, "source": {"type": "user", "userId": UID},
+            "timestamp": 1700000000000, "mode": "active", "replyToken": "reply",
+            "webhookEventId": "test-event", "deliveryContext": {"isRedelivery": False}, **fields,
+        }
+        if event_type == "message":
+            event["message"]["quoteToken"] = "quote"
+        body = json.dumps({"events": [event]}).encode()
+        signature = hmac.new(config.settings.line_channel_secret.encode(), body, hashlib.sha256)
+        assert client.post("/callback", content=body, headers={
+            "X-Line-Signature": base64.b64encode(signature.digest()).decode(),
+        }).status_code == 200
+        return replies[-1]
+
+    assert client.post("/callback", content=b"{}", headers={"X-Line-Signature": "bad"}).status_code == 401
+    assert not replies
+    welcome = callback("follow", follow={"isUnblocked": False})
+    assert "🥗 Hello! I’m your personal nutrition assistant." in welcome.text
+    assert "connect to GinDee to sync your data" in welcome.text
+    assert welcome.quick_reply.items[0].action.label == "Connect GinDee"
+
+    connect = callback("message", message={"type": "text", "id": "101", "text": "Connect GinDee"})
+    uri = connect.quick_reply.items[0].action.uri
+    assert uri.startswith("https://gindee.test/#line-link=")
+    token = uri.split("=", 1)[1]
+    assert client.post("/api/line/session", json={"token": token}).status_code == 200
+    assert phone_browser.post("/api/line/session", json={"token": token}).status_code == 410
+    phone_link = callback("message", message={"type": "text", "id": "106", "text": "Connect GinDee"})
+    phone_token = phone_link.quick_reply.items[0].action.uri.split("=", 1)[1]
+    assert phone_browser.post("/api/line/session", json={"token": phone_token}).status_code == 200
+    teammate = {"type": "user", "userId": "U" + "b" * 32}
+    teammate_link = callback("message", source=teammate,
+                             message={"type": "text", "id": "107", "text": "Connect GinDee"})
+    teammate_token = teammate_link.quick_reply.items[0].action.uri.split("=", 1)[1]
+    assert teammate_browser.post("/api/line/session", json={"token": teammate_token}).status_code == 200
+
+    web_coach = client.post("/api/coach", json={"items": [MEAL], "lang": "en"})
+    assert web_coach.status_code == 200
+    website_tip = web_coach.json()["tip"]
+    assert website_tip == "Ask for extra bean sprouts."
+    another_meal = client.post("/api/coach", json={
+        "items": [{**MEAL, "name_en": "Clear soup"}], "lang": "en",
+    })
+    assert another_meal.json()["tip"] == "Add vegetables to the soup."
+    estimate_reply = callback("message", message={"type": "text", "id": "102", "text": "Pad Thai"})
+    assert estimate_reply.text.startswith("KinDee Estimate\nPad Thai")
+    assert estimate_reply.text.endswith("\n\nTip: " + website_tip)
+    assert client.get("/api/day").json()["entries"] == []
+    log_action = estimate_reply.quick_reply.items[0].action.data
+    assert "Added" in callback("postback", postback={"data": log_action}).text
+    assert "Already" in callback("postback", postback={"data": log_action}).text
+    assert len(client.get("/api/day").json()["entries"]) == 1
+    assert len(phone_browser.get("/api/day").json()["entries"]) == 1
+    assert teammate_browser.get("/api/day").json()["entries"] == []
+
+    image_reply = callback("message", message={
+        "type": "image", "id": "103", "contentProvider": {"type": "line"},
+    })
+    assert image_reply.text.endswith("\n\nTip: " + website_tip)
+    assert "Added" in callback("postback", postback={"data": image_reply.quick_reply.items[0].action.data}).text
+
+    assert phone_browser.post("/api/log", json={
+        "slot": "lunch", "items": [{**MEAL, "name_en": "Website lunch"}],
+    }).status_code == 200
+    assert teammate_browser.post("/api/log", json={
+        "slot": "lunch", "items": [{**MEAL, "name_en": "Teammate lunch"}],
+    }).status_code == 200
+    summary = callback("message", message={"type": "text", "id": "104", "text": "Today's summary"})
+    assert "1200 kcal" in summary.text
+    assert "Website lunch" in summary.text
+    assert "Teammate lunch" not in summary.text
+    actions = [item.action.label for item in summary.quick_reply.items]
+    assert "Connect GinDee" not in actions
+    assert "Sign out" in actions
+    teammate_summary = callback("message", source=teammate,
+                                message={"type": "text", "id": "108", "text": "Today's summary"})
+    assert "Teammate lunch" in teammate_summary.text
+    assert "Website lunch" not in teammate_summary.text
+
+    async def coach_unavailable(*args):
+        raise HTTPException(502, "coach_failed")
+
+    monkeypatch.setattr(line_sync.api, "coach", coach_unavailable)
+    without_tip = callback("message", message={"type": "text", "id": "109", "text": "Pad Thai"})
+    assert without_tip.text.startswith("KinDee Estimate")
+    assert "Tip:" not in without_tip.text
+    assert without_tip.quick_reply.items[0].action.label == "Log meal"
+
+    assert client.delete("/api/line/session").status_code == 200
+    assert phone_browser.get("/api/me").json()["line_connected"]
+    assert phone_browser.delete("/api/line/session").status_code == 200
+    reconnect = callback("message", message={"type": "text", "id": "105", "text": "Today's summary"})
+    assert reconnect.quick_reply.items[0].action.label == "Connect GinDee"
+
+
+    def profile_link(message_id, expected_action):
+        reply = callback("message", message={"type": "text", "id": message_id, "text": "Profile"})
+        action = reply.quick_reply.items[0].action
+        assert action.label == expected_action
+        assert action.uri.endswith("&open=profile")
+        return action.uri.split("#line-link=", 1)[1].split("&", 1)[0]
+
+    profile_token = profile_link("110", "Create profile")
+    assert client.post("/api/line/session", json={"token": profile_token}).status_code == 200
+    assert not client.get("/api/me").json()["onboarded"]
+    assert client.put("/api/me", json={
+        "display_name": "Test diary", "sex": "female", "age": 30,
+        "height_cm": 165, "weight_kg": 60, "activity_level": "light",
+    }).json()["onboarded"]
+    second_session = profile_link("111", "Edit profile")
+    assert phone_browser.post("/api/line/session", json={"token": second_session}).status_code == 200
+    pending_link = profile_link("112", "Edit profile")
+
+    confirmation = callback("message", message={"type": "text", "id": "113", "text": "Sign out"})
+    assert "all devices" in confirmation.text
+    assert client.get("/api/me").json()["line_connected"]
+    sign_out_action = confirmation.quick_reply.items[0].action.data
+    signed_out = callback("postback", postback={"data": sign_out_action})
+    assert "Signed out" in signed_out.text
+    assert client.get("/api/me").json()["detail"] == "line_session_expired"
+    assert phone_browser.get("/api/me").json()["detail"] == "line_session_expired"
+    assert teammate_browser.get("/api/me").json()["line_connected"]
+    assert phone_browser.post("/api/line/session", json={"token": pending_link}).status_code == 410
+
+    new_link = profile_link("114", "Edit profile")
+    assert client.post("/api/line/session", json={"token": new_link}).status_code == 200
+    assert client.get("/api/me").json()["prefs"]["display_name"] == "Test diary"
+    assert len(client.get("/api/day").json()["entries"]) == 3

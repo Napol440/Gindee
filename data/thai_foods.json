@@ -1,0 +1,210 @@
+{
+  "note": "Approximate per-100g values for common Thai dishes. Pending verification against the INMU Thai food composition table; entries with null values fall back to AI estimate. Values are rough estimates, not medical/dietary advice.",
+  "source": "approx_pending_inmu",
+  "dishes": [
+    {
+      "dish_en": "Pad Thai with shrimp",
+      "dish_th": "ผัดไทยกุ้ง",
+      "aliases": ["pad thai", "phad thai", "ผัดไทย"],
+      "per_100g": { "kcal": 175, "protein_g": 7.0, "carbs_g": 24.0, "fat_g": 5.5 }
+    },
+    {
+      "dish_en": "Pad Thai",
+      "dish_th": "ผัดไทย (ไม่มีกุ้ง)",
+      "aliases": ["vegetarian pad thai"],
+      "per_100g": { "kcal": 168, "protein_g": 5.5, "carbs_g": 25.0, "fat_g": 5.0 }
+    },
+    {
+      "dish_en": "Thai fried rice",
+      "dish_th": "ข้าวผัด",
+      "aliases": ["khao pad", "kao pad", "ข้าวผัดไทย", "fried rice"],
+      "per_100g": { "kcal": 180, "protein_g": 5.0, "carbs_g": 27.0, "fat_g": 5.5 }
+    },
+    {
+      "dish_en": "Pineapple fried rice",
+      "dish_th": "ข้าวผัดสับปะรด",
+      "aliases": ["khao pad sapparod"],
+      "per_100g": { "kcal": 185, "protein_g": 4.5, "carbs_g": 29.0, "fat_g": 5.5 }
+    },
+    {
+      "dish_en": "Green curry with chicken",
+      "dish_th": "แกงเขียวหวานไก่",
+      "aliases": ["green curry", "kaeng khiao wan gai", "แกงเขียวหวาน"],
+      "per_100g": { "kcal": 95, "protein_g": 5.5, "carbs_g": 5.0, "fat_g": 6.5 }
+    },
+    {
+      "dish_en": "Red curry with chicken",
+      "dish_th": "แกงแดงไก่",
+      "aliases": ["red curry", "kaeng phet gai", "panang curry", "แกงเผ็ด"],
+      "per_100g": { "kcal": 100, "protein_g": 5.5, "carbs_g": 5.5, "fat_g": 6.5 }
+    },
+    {
+      "dish_en": "Massaman curry with chicken",
+      "dish_th": "แกงมัสมั่นไก่",
+      "aliases": ["massaman curry", "แกงมัสมั่น"],
+      "per_100g": { "kcal": 120, "protein_g": 5.5, "carbs_g": 8.0, "fat_g": 7.5 }
+    },
+    {
+      "dish_en": "Tom Yum Goong",
+      "dish_th": "ต้มยำกุ้ง",
+      "aliases": ["tom yum", "tom yam", "ต้มยำ"],
+      "per_100g": { "kcal": 45, "protein_g": 3.5, "carbs_g": 3.0, "fat_g": 2.0 }
+    },
+    {
+      "dish_en": "Tom Kha Gai",
+      "dish_th": "ต้มข่าไก่",
+      "aliases": ["tom kha", "ต้มข่า"],
+      "per_100g": { "kcal": 65, "protein_g": 4.0, "carbs_g": 3.5, "fat_g": 4.5 }
+    },
+    {
+      "dish_en": "Som Tum (green papaya salad)",
+      "dish_th": "ส้มตำ",
+      "aliases": ["som tam", "papaya salad", "ส้มตำไทย"],
+      "per_100g": { "kcal": 55, "protein_g": 1.5, "carbs_g": 8.0, "fat_g": 2.0 }
+    },
+    {
+      "dish_en": "Som Tum Thai with peanuts",
+      "dish_th": "ส้มตำไทยใส่ถั่ว",
+      "aliases": ["thai papaya salad"],
+      "per_100g": { "kcal": 75, "protein_g": 2.5, "carbs_g": 9.0, "fat_g": 3.5 }
+    },
+    {
+      "dish_en": "Larb Moo (minced pork salad)",
+      "dish_th": "ลาบหมู",
+      "aliases": ["larb", "laab", "ลาบ"],
+      "per_100g": { "kcal": 130, "protein_g": 9.0, "carbs_g": 4.0, "fat_g": 8.5 }
+    },
+    {
+      "dish_en": "Nam Tok Moo (grilled pork salad)",
+      "dish_th": "น้ำตกหมู",
+      "aliases": ["nam tok", "waterfall pork"],
+      "per_100g": { "kcal": 140, "protein_g": 10.0, "carbs_g": 3.5, "fat_g": 9.5 }
+    },
+    {
+      "dish_en": "Pad Kra Pao with minced pork and fried egg",
+      "dish_th": "ผัดกะเพราหมูสับไข่ดาว",
+      "aliases": ["pad krapow", "phat kaphrao", "ผัดกะเพรา", "basil stir fry"],
+      "per_100g": { "kcal": 165, "protein_g": 8.5, "carbs_g": 12.0, "fat_g": 9.0 }
+    },
+    {
+      "dish_en": "Pad Kra Pao with minced chicken",
+      "dish_th": "ผัดกะเพราไก่สับ",
+      "aliases": ["chicken basil stir fry"],
+      "per_100g": { "kcal": 150, "protein_g": 9.5, "carbs_g": 11.0, "fat_g": 7.5 }
+    },
+    {
+      "dish_en": "Pad Pak Boong (stir-fried morning glory)",
+      "dish_th": "ผักบุ้งผัด",
+      "aliases": ["morning glory", "pad pak boong", "ผักบุ้ง"],
+      "per_100g": { "kcal": 70, "protein_g": 2.5, "carbs_g": 5.0, "fat_g": 4.5 }
+    },
+    {
+      "dish_en": "Pad Thai with chicken",
+      "dish_th": "ผัดไทยไก่",
+      "aliases": ["chicken pad thai"],
+      "per_100g": { "kcal": 170, "protein_g": 7.5, "carbs_g": 24.0, "fat_g": 5.0 }
+    },
+    {
+      "dish_en": "Khao Man Gai (chicken rice)",
+      "dish_th": "ข้าวมันไก่",
+      "aliases": ["hainanese chicken rice", "khao mun gai"],
+      "per_100g": { "kcal": 190, "protein_g": 8.0, "carbs_g": 24.0, "fat_g": 7.0 }
+    },
+    {
+      "dish_en": "Khao Niew Moo Ping (grilled pork sticky rice)",
+      "dish_th": "ข้าวเหนียวหมูปิ้ง",
+      "aliases": ["moo ping", "sticky rice grilled pork"],
+      "per_100g": { "kcal": 220, "protein_g": 9.0, "carbs_g": 28.0, "fat_g": 8.0 }
+    },
+    {
+      "dish_en": "Gai Yang (grilled chicken)",
+      "dish_th": "ไก่ย่าง",
+      "aliases": ["grilled chicken", "yang gai"],
+      "per_100g": { "kcal": 175, "protein_g": 16.0, "carbs_g": 3.0, "fat_g": 11.0 }
+    },
+    {
+      "dish_en": "Moo Yang (grilled pork)",
+      "dish_th": "หมูย่าง",
+      "aliases": ["grilled pork", "moo ping grilled"],
+      "per_100g": { "kcal": 210, "protein_g": 14.0, "carbs_g": 4.0, "fat_g": 15.0 }
+    },
+    {
+      "dish_en": "Guay Tiew Reua (boat noodles)",
+      "dish_th": "ก๋วยเตี๋ยวเรือ",
+      "aliases": ["boat noodles", "kuay teow ruea"],
+      "per_100g": { "kcal": 95, "protein_g": 5.0, "carbs_g": 11.0, "fat_g": 3.5 }
+    },
+    {
+      "dish_en": "Pad See Ew",
+      "dish_th": "ผัดซีอิ๊ว",
+      "aliases": ["pad siew", "ผัดซีอิ๊วไทย", "flat noodle soy"],
+      "per_100g": { "kcal": 175, "protein_g": 6.5, "carbs_g": 25.0, "fat_g": 5.5 }
+    },
+    {
+      "dish_en": "Kuay Teow Tom Yum (noodle tom yum)",
+      "dish_th": "ก๋วยเตี๋ยวต้มยำ",
+      "aliases": ["tom yum noodles", "kuay teow tom yum"],
+      "per_100g": { "kcal": 85, "protein_g": 4.5, "carbs_g": 11.0, "fat_g": 2.5 }
+    },
+    {
+      "dish_en": "Khao Kha Moo (stewed pork leg rice)",
+      "dish_th": "ข้าวขาหมู",
+      "aliases": ["braised pork leg rice", "khao kha moo"],
+      "per_100g": { "kcal": 200, "protein_g": 8.5, "carbs_g": 24.0, "fat_g": 8.0 }
+    },
+    {
+      "dish_en": "Khao Mok Gai (Thai biryani chicken)",
+      "dish_th": "ข้าวหมกไก่",
+      "aliases": ["biryani", "khao mok"],
+      "per_100g": { "kcal": 195, "protein_g": 8.5, "carbs_g": 27.0, "fat_g": 6.0 }
+    },
+    {
+      "dish_en": "Satay chicken with peanut sauce",
+      "dish_th": "ไก่เสียบไม้น้ำจิ้มถั่ว",
+      "aliases": ["satay", "sate", "สะเต๊ะ"],
+      "per_100g": { "kcal": 220, "protein_g": 15.0, "carbs_g": 8.0, "fat_g": 14.0 }
+    },
+    {
+      "dish_en": "Thai omelette with rice",
+      "dish_th": "ไข่เจียวกับข้าว",
+      "aliases": ["khai jiao", "fried egg omelette rice"],
+      "per_100g": { "kcal": 185, "protein_g": 7.5, "carbs_g": 22.0, "fat_g": 7.5 }
+    },
+    {
+      "dish_en": "Stir-fried egg with tomato and rice",
+      "dish_th": "ไข่ข้นมะเขือเทศกับข้าว",
+      "aliases": ["kai dao tomato", "tomato egg rice"],
+      "per_100g": { "kcal": 165, "protein_g": 6.5, "carbs_g": 22.0, "fat_g": 6.0 }
+    },
+    {
+      "dish_en": "Mango sticky rice",
+      "dish_th": "ข้าวเหนียวมะม่วง",
+      "aliases": ["khao niew mamuang", "mango glutinous rice"],
+      "per_100g": { "kcal": 205, "protein_g": 2.5, "carbs_g": 38.0, "fat_g": 5.0 }
+    },
+    {
+      "dish_en": "Thai iced tea",
+      "dish_th": "ชาไทยเย็น",
+      "aliases": ["cha yen", "thai tea", "iced thai tea", "ชาเย็น", "iced tea", "thai milk tea"],
+      "per_100g": { "kcal": 60, "protein_g": 1.0, "carbs_g": 11.0, "fat_g": 1.5 }
+    },
+    {
+      "dish_en": "Tom Yum with mixed seafood",
+      "dish_th": "ต้มยำรวมมิตรทะเล",
+      "aliases": ["seafood tom yum", "tom yum talay"],
+      "per_100g": null
+    },
+    {
+      "dish_en": "Kaeng Liang (mixed vegetable curry)",
+      "dish_th": "แกงเหลืองรวมผัก",
+      "aliases": ["kaeng liang", "แกงใต้"],
+      "per_100g": null
+    },
+    {
+      "dish_en": "Khao Soi (northern curry noodles)",
+      "dish_th": "ข้าวซอย",
+      "aliases": ["khao soy", "chiang mai noodles"],
+      "per_100g": null
+    }
+  ]
+}

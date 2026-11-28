@@ -1,0 +1,189 @@
+"""Meal logging replies for GinDee's built-in LINE callback."""
+
+import asyncio
+import logging
+import os
+import re
+from io import BytesIO
+from urllib.parse import urlsplit
+
+from fastapi import HTTPException, UploadFile
+from linebot.v3.messaging import MessageAction, PostbackAction, QuickReply, QuickReplyItem, TextMessage, URIAction
+from linebot.v3.webhooks.models import FollowEvent, ImageMessageContent, MessageEvent, PostbackEvent, TextMessageContent, UserSource
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
+
+from app import db, line_client
+from app.features import food_log
+from app.web import api, line_sync
+
+logger = logging.getLogger(__name__)
+CONNECT = MessageAction(label="Connect GinDee", text="Connect GinDee")
+CREATE_PROFILE = MessageAction(label="Create profile", text="Profile")
+EDIT_PROFILE = MessageAction(label="Edit profile", text="Profile")
+SIGN_OUT = MessageAction(label="Sign out", text="Sign out")
+CONFIRM_SIGN_OUT = PostbackAction(label="Sign out all devices", data="gindee:signout")
+SUMMARY = MessageAction(label="Today's summary", text="Today's summary")
+SEND_MEAL = "Send a food photo or describe what you ate."
+WELCOME = (
+    "🥗 Hello! I’m your personal nutrition assistant.\n\n"
+    "✨ First, connect to GinDee to sync your data\n\n"
+    "📸 Next, send a photo of your meal or describe what you're eating.\n\n"
+    "💪 I’ll approximate the nutrition and share tips to help you stay on track!"
+)
+COACH_TIP_TIMEOUT = 15
+
+
+def _reply(text, *actions):
+    quick_reply = QuickReply(items=[QuickReplyItem(action=action) for action in actions]) if actions else None
+    return TextMessage(text=text[:4500], quick_reply=quick_reply)
+
+
+async def _profile_action(user_id):
+    if await run_in_threadpool(food_log._get_profile, user_id):
+        return EDIT_PROFILE
+    return CREATE_PROFILE
+
+
+async def _diary_reply(user_id, text, *actions):
+    active = await run_in_threadpool(line_sync.has_active_session, user_id)
+    profile = await _profile_action(user_id)
+    if active:
+        return _reply(text, *actions, profile, SIGN_OUT)
+    return _reply(text, CONNECT, *actions, profile)
+
+
+async def _website_link(user_id, *, profile=False):
+    origin = os.environ.get("GINDEE_BASE_URL", "").rstrip("/")
+    parsed = urlsplit(origin)
+    retry = await _profile_action(user_id) if profile else CONNECT
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.path or parsed.query or parsed.fragment):
+        logger.warning("Set GINDEE_BASE_URL to the public HTTPS website origin")
+        return _reply("Website sign-in is unavailable right now. Please try again later.", retry)
+    token = (await run_in_threadpool(line_sync.issue_link, user_id))["token"]
+    link = f"{origin}/#line-link={token}"
+    if profile:
+        return _reply(
+            f"Open GinDee to {'edit your profile' if retry is EDIT_PROFILE else 'create your profile'}. "
+            "This one-time link expires in five minutes.",
+            URIAction(label=retry.label, uri=link + "&open=profile"),
+        )
+    return _reply(
+        "Open your GinDee diary with this one-time link. It expires in five minutes.",
+        URIAction(label="Open GinDee", uri=link),
+    )
+
+
+def _nutrition(item):
+    return (
+        f"{item['kcal']:g} kcal · {item['protein_g']:g} g protein · "
+        f"{item['carbs_g']:g} g carbs · {item['fat_g']:g} g fat"
+    )
+
+
+def _download_image(message_id):
+    with line_client.blob_api() as client:
+        response = client.get_message_content_with_http_info(message_id, _request_timeout=30)
+    mime = (response.headers.get("Content-Type") or "image/jpeg").split(";", 1)[0]
+    return UploadFile(BytesIO(response.data), headers=Headers({"content-type": mime}))
+
+
+async def _message_reply(message, user_id):
+    if isinstance(message, ImageMessageContent):
+        image = await run_in_threadpool(_download_image, message.id)
+        try:
+            result = await line_sync.scan_photo(message.id, image, user_id)
+        finally:
+            await image.close()
+    elif isinstance(message, TextMessageContent):
+        text = message.text.strip()
+        command = text.casefold()
+        if command == "connect gindee":
+            return await _website_link(user_id)
+        if command in {"profile", "create profile", "edit profile"}:
+            return await _website_link(user_id, profile=True)
+        if command == "sign out":
+            return _reply(
+                "Sign out of the GinDee website on all devices? Your profile and meals will be saved.",
+                CONFIRM_SIGN_OUT,
+            )
+        if command in {"today", "today's summary", "today’s summary"}:
+            day = await run_in_threadpool(line_sync.today, user_id)
+            entries = day["entries"]
+            if not entries:
+                return await _diary_reply(user_id, "Your GinDee diary has no meals for today.")
+            lines = [f"Today's diary · {day['date']}", _nutrition(day["totals"])]
+            lines.extend(f"{item['time']} · {item['name_en']} · {item['kcal']:g} kcal" for item in entries[:15])
+            if len(entries) > 15:
+                lines.append(f"+ {len(entries) - 15} more in GinDee")
+            return await _diary_reply(user_id, "\n".join(lines))
+        if command.startswith("goal="):
+            return await _diary_reply(user_id, "You can set your nutrition goal in GinDee.")
+        food = text.partition("|")[0].strip()
+        if len(food) < 2:
+            return _reply(SEND_MEAL)
+        body = line_sync.DescribeIn(text=food[:300], message_id=message.id)
+        result = await line_sync.estimate_text(body, user_id)
+    else:
+        return _reply(SEND_MEAL)
+
+    if result.get("already_logged"):
+        return _reply("Already in your GinDee diary.")
+    if not result["is_food"]:
+        return _reply("GinDee couldn't identify a meal. Try a clearer photo or description.")
+    items = result["items"]
+    lines = ["KinDee Estimate"]
+    lines.extend(f"{item['name_en']} · {_nutrition(item)}" for item in items)
+    lang = await run_in_threadpool(db.get_lang, user_id)
+    try:
+        body = api.CoachIn(items=items, lang=lang)
+        # The estimate and its Log meal action still work if coaching is slow or unavailable.
+        async with asyncio.timeout(COACH_TIP_TIMEOUT):
+            coaching = await api.coach(body, user_id)
+        if coaching.get("tip"):
+            label = "เคล็ดลับ" if lang == "th" else "Tip"
+            lines.extend(("", f"{label}: {coaching['tip']}"))
+    except (HTTPException, TimeoutError) as exc:
+        logger.info("LINE meal tip unavailable (%s)", type(exc).__name__)
+    return _reply("\n".join(lines), PostbackAction(label="Log meal", data=f"gindee:log:{message.id}"))
+
+
+async def handle_event(event):
+    reply_token = getattr(event, "reply_token", None)
+    if not reply_token:
+        return
+    try:
+        if isinstance(event, FollowEvent):
+            if isinstance(event.source, UserSource) and event.source.user_id:
+                reply = await _diary_reply(event.source.user_id, WELCOME, SUMMARY)
+            else:
+                reply = _reply(WELCOME, CONNECT, SUMMARY, CREATE_PROFILE)
+        elif isinstance(event, (MessageEvent, PostbackEvent)):
+            if not isinstance(event.source, UserSource) or not event.source.user_id:
+                reply = _reply("Please message me in a one-to-one chat.")
+            elif isinstance(event, MessageEvent):
+                reply = await _message_reply(event.message, event.source.user_id)
+            elif event.postback.data == CONFIRM_SIGN_OUT.data:
+                await run_in_threadpool(line_sync.revoke_user_sessions, event.source.user_id)
+                reply = await _diary_reply(event.source.user_id, "Signed out of GinDee on all devices.")
+            else:
+                match = re.fullmatch(r"gindee:log:([0-9]{1,32})", event.postback.data or "")
+                if not match:
+                    return
+                try:
+                    result = await run_in_threadpool(line_sync.confirm, match[1], event.source.user_id)
+                except HTTPException as exc:
+                    if exc.status_code not in (404, 410):
+                        raise
+                    reply = _reply("This estimate expired. Send your meal again to log it.")
+                else:
+                    text = ("Already in your GinDee diary." if result.get("already_logged")
+                            else "✅ Added to your GinDee diary.")
+                    reply = await _diary_reply(event.source.user_id, text, SUMMARY)
+        else:
+            return
+    except Exception as exc:
+        logger.warning("LINE meal processing failed (%s)", type(exc).__name__)
+        reply = _reply("GinDee couldn't complete that request. Please try again.")
+    await run_in_threadpool(line_client.safe_reply, reply_token, [reply])
