@@ -59,6 +59,8 @@ var T = {
     auth_error_password: 'Use a password with at least 10 characters.',
     auth_error_limited: 'Too many attempts. Try again in 15 minutes.', auth_password_note: 'Password reset is not available yet. Keep your password somewhere safe.',
     auth_signout: 'Sign out', account: 'Account',
+    password_change: 'Change password', password_current: 'Current password', password_new: 'New password', password_confirm: 'Confirm new password',
+    password_mismatch: 'The new passwords do not match.', password_updated: 'Password updated.', password_current_invalid: 'Current password is incorrect.',
     line_signin: 'Continue with LINE', line_connected: 'Connected',
     line_signin_help: 'Open the shared diary for your LINE account.',
     line_connecting: 'Connecting to LINE…', line_retry: 'Couldn’t sign in. Please try again.',
@@ -108,6 +110,14 @@ var T = {
     in_fat: 'Fat makes up {p}% of today\u2019s energy. Try steamed, grilled or soup dishes like tom yum next.',
     in_sodium: 'You have a low-sodium goal. Go easy on fish sauce and soy sauce, and skip the soup broth where you can.',
     in_good: 'Nicely balanced so far: protein on track and {n} kcal still available.',
+    wellness_title: 'Daily wellness check-in', wellness_sub: 'Log water, supplements taken and known added MSG for today.',
+    water_question: 'How many cups of water did you drink today?', water_cup_note: 'One cup is estimated as 240 mL; cup sizes vary.',
+    water_cups: 'Cups today', water_total: 'Estimated total: {ml} mL', save_intake: 'Save today’s intake',
+    msg_question: 'Added MSG today (self-reported)', msg_note: 'Enter a known amount in milligrams. Restaurant amounts cannot be reliably estimated from a photo.', msg_mg: 'MSG (mg)',
+    supplements_title: 'Supplements taken today', supplement_name: 'Supplement name', supplement_dose: 'Dose (optional)', supplement_add: 'Log taken', supplements_empty: 'No supplements logged today.', supplement_safety_title: 'Supplement safety',
+    supplement_notice: 'Food logs cannot determine supplement needs. Only take supplements recommended for you; check with a clinician or pharmacist before starting one.',
+    activity_recommendation: 'A small next step', activity_walk: 'No activity logged yet. If comfortable and safe for you, try an easy 10–20 minute walk.',
+    activity_some: 'You have logged {n} minutes. Add a gentle movement break if you feel up to it.', activity_recovery: 'You have logged {n} minutes. A cool-down, gentle stretching or rest may suit you now.', activity_safety: 'General guidance only. Follow your clinician’s advice and stop if you feel unwell.',
     point_shoot: 'Point, shoot, logged.', scan_sub: 'Gindee reads the plate, names the dish in Thai, and turns it into one score.',
     tap_photo: 'Choose how to add your meal photo', drop_here: 'or drop an image here', capture: 'Take photo', upload_photo: 'Upload photo',
     camera_permission: 'Allow camera access to take a photo of your meal.', camera_starting: 'Opening camera…', camera_unavailable: 'Camera access is unavailable. Check browser permission or upload a photo instead.', camera_denied: 'Camera access was denied. Allow it in your browser settings, or upload a photo instead.', camera_secure: 'Camera access requires a secure page. Open Gindee using HTTPS, or upload a photo instead.', capture_photo: 'Capture photo',
@@ -287,6 +297,8 @@ var T = {
     auth_error_password: 'รหัสผ่านต้องมีอย่างน้อย 10 ตัวอักษร',
     auth_error_limited: 'ลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 15 นาที', auth_password_note: 'ยังไม่สามารถรีเซ็ตรหัสผ่านได้ โปรดเก็บรหัสผ่านไว้ในที่ปลอดภัย',
     auth_signout: 'ออกจากระบบ', account: 'บัญชี',
+    password_change: 'เปลี่ยนรหัสผ่าน', password_current: 'รหัสผ่านปัจจุบัน', password_new: 'รหัสผ่านใหม่', password_confirm: 'ยืนยันรหัสผ่านใหม่',
+    password_mismatch: 'รหัสผ่านใหม่ไม่ตรงกัน', password_updated: 'เปลี่ยนรหัสผ่านแล้ว', password_current_invalid: 'รหัสผ่านปัจจุบันไม่ถูกต้อง',
     line_signin: 'เข้าสู่ระบบด้วย LINE', line_connected: 'เชื่อมต่อแล้ว',
     line_signin_help: 'เปิดไดอารี่อาหารสำหรับบัญชี LINE ของคุณ',
     line_connecting: 'กำลังเชื่อมต่อ LINE…', line_retry: 'เข้าสู่ระบบไม่สำเร็จ โปรดลองอีกครั้ง',
@@ -336,6 +348,14 @@ var T = {
     in_fat: 'ไขมันคิดเป็น {p}% ของพลังงานวันนี้ มื้อต่อไปลองเมนูนึ่ง ย่าง หรือต้มยำ',
     in_sodium: 'คุณตั้งเป้าลดโซเดียม ระวังน้ำปลาและซีอิ๊ว และเลี่ยงการซดน้ำแกงถ้าทำได้',
     in_good: 'สมดุลดีมาก โปรตีนตามเป้า และยังเหลืออีก {n} kcal',
+    wellness_title: 'บันทึกสุขภาพวันนี้', wellness_sub: 'บันทึกน้ำ อาหารเสริมที่ทาน และผงชูรสที่ทราบปริมาณ',
+    water_question: 'วันนี้คุณดื่มน้ำกี่แก้ว?', water_cup_note: 'ประมาณ 240 มล. ต่อแก้ว ขนาดแก้วจริงอาจแตกต่างกัน',
+    water_cups: 'จำนวนแก้ววันนี้', water_total: 'ปริมาณโดยประมาณ: {ml} มล.', save_intake: 'บันทึกข้อมูลวันนี้',
+    msg_question: 'ผงชูรสที่เติมวันนี้ (บันทึกเอง)', msg_note: 'กรอกปริมาณที่ทราบเป็นมิลลิกรัม ไม่สามารถประเมินปริมาณจากรูปอาหารร้านได้อย่างแม่นยำ', msg_mg: 'ผงชูรส (มก.)',
+    supplements_title: 'อาหารเสริมที่ทานวันนี้', supplement_name: 'ชื่ออาหารเสริม', supplement_dose: 'ปริมาณ (ไม่บังคับ)', supplement_add: 'บันทึกว่าทานแล้ว', supplements_empty: 'ยังไม่มีอาหารเสริมที่บันทึกวันนี้', supplement_safety_title: 'ความปลอดภัยของอาหารเสริม',
+    supplement_notice: 'บันทึกอาหารไม่สามารถบอกได้ว่าคุณต้องการอาหารเสริมชนิดใด ทานตามคำแนะนำที่ได้รับ และปรึกษาแพทย์หรือเภสัชกรก่อนเริ่มชนิดใหม่',
+    activity_recommendation: 'กิจกรรมถัดไป', activity_walk: 'วันนี้ยังไม่ได้บันทึกกิจกรรม หากสะดวกและปลอดภัย ลองเดินสบาย ๆ 10–20 นาที',
+    activity_some: 'วันนี้บันทึกกิจกรรมแล้ว {n} นาที หากไหว ลองขยับร่างกายเบา ๆ เพิ่มอีกสักครู่', activity_recovery: 'วันนี้บันทึกกิจกรรมแล้ว {n} นาที อาจคูลดาวน์ ยืดเหยียดเบา ๆ หรือพักผ่อน', activity_safety: 'เป็นคำแนะนำทั่วไป ทำตามคำแนะนำของแพทย์และหยุดหากรู้สึกไม่สบาย',
     point_shoot: 'ถ่าย แล้วบันทึกได้เลย', scan_sub: 'Gindee อ่านจานอาหาร บอกชื่อเมนูไทย และสรุปเป็นคะแนนเดียว',
     tap_photo: 'เลือกรูปแบบการเพิ่มภาพอาหาร', drop_here: 'หรือลากรูปมาวางที่นี่', capture: 'ถ่ายรูป', upload_photo: 'อัปโหลดรูป',
     camera_permission: 'อนุญาตให้ใช้กล้องเพื่อถ่ายรูปอาหาร', camera_starting: 'กำลังเปิดกล้อง…', camera_unavailable: 'ไม่สามารถใช้กล้องได้ โปรดตรวจสอบสิทธิ์ในเบราว์เซอร์หรืออัปโหลดรูปแทน', camera_denied: 'ไม่ได้รับอนุญาตให้ใช้กล้อง โปรดอนุญาตในการตั้งค่าเบราว์เซอร์หรืออัปโหลดรูปแทน', camera_secure: 'การใช้กล้องต้องเปิดผ่านหน้าเว็บที่ปลอดภัย โปรดเปิด Gindee ผ่าน HTTPS หรืออัปโหลดรูปแทน', capture_photo: 'ถ่ายภาพ',
@@ -801,7 +821,7 @@ function skeleton() {
 var S = {
   lang: store('gindee.lang') || ((navigator.language || '').indexOf('th') === 0 ? 'th' : 'en'),
   theme: store('gindee.theme') || 'system',
-  view: 'today', me: null, account: null, day: null, dayDate: null, hist: null, histDays: 7, macro: 'all', macroDate: null, weights: null, meds: null,
+  view: 'today', me: null, account: null, day: null, dayDate: null, hist: null, histDays: 7, macro: 'all', macroDate: null, weights: null, intake: null, meds: null,
   scan: { stage: 'idle', items: [], photo: null, date: null, slot: guessSlot(), confidence: null, notes: '', q: '', results: null, err: '' },
   ex: null, exDays: 7, exForm: null, plan: null, planStart: null, pAdd: null, pTarget: null, modal: null, cameraStream: null, onb: null, busy: false
 };
@@ -890,13 +910,14 @@ function loadDay(d) {
 }
 function loadHist() { return api('/history?days=' + S.histDays).then(function (r) { S.hist = r; }); }
 function loadWeights() { return api('/weights').then(function (r) { S.weights = r; }); }
+function loadIntake() { return api('/intake').then(function (r) { S.intake = r; }); }
 function loadPlan() { return api('/plan?days=7' + (S.planStart ? '&start=' + S.planStart : '')).then(function (r) { S.plan = r; S.planStart = r.start; }); }
 function loadExercise() { return api('/exercise?days=' + S.exDays).then(function (r) { S.ex = r; }); }
 function loadCircle() { return api('/circle').then(function (r) { S.circle = r; }); }
 function loadPopular() { if (S.scan.results) return Promise.resolve(); return api('/foods?limit=12').then(function (r) { S.scan.popular = r.items; }); }
 
 var LOADERS = {
-  today: function () { return Promise.all([loadDay(), loadWeights()]); },
+  today: function () { return Promise.all([loadDay(), loadWeights(), loadIntake()]); },
   log: function () { return Promise.all([loadPopular(), S.today ? null : loadDay()]); },
   history: function () { return Promise.all([loadHist(), loadWeights(), loadDay(S.diaryDate), S.diaryDate ? loadDay() : null]); },
   plan: function () { return Promise.all([loadPlan(), S.today ? null : loadDay()]); },
@@ -908,6 +929,33 @@ var LOADERS = {
   report: function () { return S.me.prefs.premium ? api('/report?days=' + (S.repDays || 7)).then(function (r) { S.report = r; }) : api('/premium').then(function (r) { S.premium = r; }); },
   profile: function () { return null; }
 };
+
+function wellnessCard(d) {
+  var I = S.intake || { water_cups: 0, water_ml: 0, msg_mg: 0, supplements: [] };
+  var minutes = d.exercise.minutes || 0;
+  var activityTip = minutes >= 30 ? t('activity_recovery', { n: minutes }) : minutes > 0 ? t('activity_some', { n: minutes }) : t('activity_walk');
+  return '<div class="card c12 pad-lg"><div class="between wrapx"><div><h3>' + t('wellness_title') + '</h3><div class="tiny">' + t('wellness_sub') + '</div></div></div>' +
+    '<div class="grid" style="margin-bottom:0">' +
+    '<form id="intakeform" class="card c6 pad-lg"><div class="field"><label for="water-cups">' + t('water_question') + '</label>' +
+    '<input class="input num" id="water-cups" type="number" min="0" max="60" step="0.5" value="' + I.water_cups + '" required>' +
+    '<div class="tiny">' + t('water_cup_note') + '</div><div class="cap num" style="margin-top:8px">' + t('water_total', { ml: nf(I.water_ml) }) + '</div></div>' +
+    '<div class="field" style="margin-top:16px"><label for="msg-mg">' + t('msg_question') + '</label>' +
+    '<input class="input num" id="msg-mg" type="number" min="0" max="10000" step="10" value="' + I.msg_mg + '" aria-label="' + esc(t('msg_mg')) + '">' +
+    '<div class="tiny">' + t('msg_note') + '</div></div>' +
+    '<button class="btn sm" type="submit" style="margin-top:14px">' + t('save_intake') + '</button></form>' +
+    '<div class="card c6 pad-lg"><h3>' + t('supplements_title') + '</h3><form id="supplementform" class="col" style="gap:10px;margin-top:14px">' +
+    '<div class="field"><label for="supplement-name">' + t('supplement_name') + '</label><input class="input" id="supplement-name" maxlength="80" required></div>' +
+    '<div class="field"><label for="supplement-dose">' + t('supplement_dose') + '</label><input class="input" id="supplement-dose" maxlength="80"></div>' +
+    '<button class="btn sm" type="submit">' + t('supplement_add') + '</button></form>' +
+    (I.supplements.length ? '<div class="list" style="margin-top:16px">' + I.supplements.map(function (s) {
+      return '<div class="trow" style="padding:8px 0"><span class="grow"><b>' + esc(s.name) + '</b>' + (s.dose ? '<span class="tiny"> · ' + esc(s.dose) + '</span>' : '') + '</span>' +
+        '<button class="iconbtn danger" data-act="delsupplement" data-v="' + s.id + '" aria-label="' + esc(t('remove') + ' ' + s.name) + '">' + ic('x', 15) + '</button></div>';
+    }).join('') + '</div>' : '<div class="tiny" style="margin-top:14px">' + t('supplements_empty') + '</div>') +
+    '</div>' +
+    '<div class="card c6 pad-lg"><h3>' + t('activity_recommendation') + '</h3><div class="cap" style="margin-top:10px">' + activityTip + '</div><div class="tiny" style="margin-top:8px">' + t('activity_safety') + '</div></div>' +
+    '<div class="card c6 pad-lg"><h3>' + t('supplement_safety_title') + '</h3><div class="cap" style="margin-top:10px">' + t('supplement_notice') + '</div></div>' +
+    '</div></div>';
+}
 
 /* ------------------------------------------------------------------ *
  * Views
@@ -980,6 +1028,7 @@ function vToday() {
         return '<div class="trow" style="padding:10px 0">' + thumb(it.score, 34) + '<div class="grow"><div class="ellipsis" style="font-size:14px">' + esc(dishName(it)) + '</div><div class="tiny">' + t(it.slot) + (it.grams ? ' \u00b7 ' + it.grams + ' g' : '') + '</div></div>' +
           (det() ? '<span class="cap num">' + nf(it.kcal) + '</span>' : '') + '<button class="btn sm" data-act="plog" data-v="' + it.id + '">' + ic('check', 13) + t('log_planned') + '</button></div>';
       }).join('') + '</div></div>' : '') +
+    wellnessCard(d) +
     '<button class="card c12 tap between wrapx" data-act="go-trends"><div class="row"><div class="ic tint-sky">' + ic('scale') + '</div>' +
     '<div><h3>' + t('weight') + '</h3><div class="cap">' + (wCur == null ? t('no_weight') : det() ? f1(wCur) + ' ' + t('kg') + (wStart != null && w.length > 1 ? ' \u00b7 ' + t('since_start', { d: (wCur - wStart > 0 ? '+' : '') + f1(wCur - wStart) }) : '') : t('trending', { dir: wCur <= wStart ? t('down') : t('up') })) + '</div></div></div>' +
     '<div class="row" style="gap:20px">' + (wProg != null ? '<div style="width:200px" class="hide-sm"><div class="bar"><i style="width:' + (wProg * 100) + '%;background:var(--good)"></i></div><div class="tiny" style="margin-top:6px">' + t('to_goal', { p: Math.round(wProg * 100) }) + '</div></div>' : '') + ic('chev', 16) + '</div></button>' +
@@ -1807,6 +1856,11 @@ function vSettings() {
     '<div class="wrap"><div class="grid">' +
     '<div class="card c12 pad-lg between wrapx"><div><h3>' + t('account') + '</h3><div class="cap">' + esc(S.account && S.account.username || (me.line_connected ? 'LINE' : 'Gindee')) + '</div></div>' +
     '<button class="btn sm ghost" data-act="auth-signout">' + t('auth_signout') + '</button></div>' +
+    (S.account && S.account.username ? '<form id="passwordform" class="card c12 pad-lg"><div class="row" style="margin-bottom:18px"><div class="ic">' + ic('shield') + '</div><h3>' + t('password_change') + '</h3></div>' +
+      '<div class="formgrid"><div class="field"><label for="current-password">' + t('password_current') + '</label><input class="input" id="current-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></div>' +
+      '<div class="field"><label for="new-password">' + t('password_new') + '</label><input class="input" id="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></div>' +
+      '<div class="field"><label for="confirm-password">' + t('password_confirm') + '</label><input class="input" id="confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></div></div>' +
+      '<button class="btn sm" type="submit" style="margin-top:14px">' + t('save') + '</button></form>' : '') +
     '<div class="card c12 pad-lg between wrapx"><div class="row"><span class="ic">' + ic('link') + '</span><div><h3>LINE</h3>' +
     (me.line_connected
       ? '<div class="cap">' + ic('check', 14) + ' ' + t('line_connected') + '</div></div></div>' +
@@ -2286,6 +2340,10 @@ document.addEventListener('click', function (e) {
     case 'delweight':
       api('/weights/' + v, { method: 'DELETE' }).then(function (r) { S.weights = r; render(); }).catch(function (err) { toast(errMsg(err), true); });
       return;
+    case 'delsupplement':
+      api('/supplements/' + v, { method: 'DELETE' }).then(function () { return loadIntake(); })
+        .then(function () { render(); }).catch(function (err) { toast(errMsg(err), true); });
+      return;
     case 'pweek':
       var ns = addDays(S.plan.start, +v); if (S.today && ns < S.today.date) ns = S.today.date;
       S.planStart = ns; loadPlan().then(function () { render(); }); return;
@@ -2530,7 +2588,32 @@ document.addEventListener('input', function (e) {
 
 document.addEventListener('submit', function (e) {
   var f = e.target; e.preventDefault();
-  if (f.id === 'profileform') {
+  if (f.id === 'intakeform') {
+    var waterCups = parseFloat(document.getElementById('water-cups').value);
+    var msgMg = parseFloat(document.getElementById('msg-mg').value);
+    api('/intake', { method: 'PUT', body: { water_cups: waterCups, msg_mg: isNaN(msgMg) ? 0 : msgMg } })
+      .then(function (r) { S.intake = r; toast(t('saved')); render(); })
+      .catch(function (err) { toast(err.status === 422 ? t('err_range') : errMsg(err), true); });
+  } else if (f.id === 'supplementform') {
+    var supplementName = document.getElementById('supplement-name').value.trim();
+    var supplementDose = document.getElementById('supplement-dose').value.trim();
+    if (!supplementName) return;
+    api('/supplements', { method: 'POST', body: { name: supplementName, dose: supplementDose || null } })
+      .then(function () { f.reset(); return loadIntake(); })
+      .then(function () { toast(t('saved')); render(); })
+      .catch(function (err) { toast(err.status === 422 ? t('err_range') : errMsg(err), true); });
+  } else if (f.id === 'passwordform') {
+    var currentPassword = document.getElementById('current-password').value;
+    var newPassword = document.getElementById('new-password').value;
+    var confirmPassword = document.getElementById('confirm-password').value;
+    if (newPassword !== confirmPassword) { toast(t('password_mismatch'), true); return; }
+    api('/auth/password', { method: 'POST', body: { current_password: currentPassword, new_password: newPassword } })
+      .then(function () { f.reset(); toast(t('password_updated')); })
+      .catch(function (err) {
+        toast(err.detail === 'invalid_current_password' ? t('password_current_invalid') :
+          err.status === 422 ? t('auth_error_password') : errMsg(err), true);
+      });
+  } else if (f.id === 'profileform') {
     syncOnb();
     var o = S.onb, first = !S.me.onboarded;
     var body = { display_name: o.display_name.trim(), sex: o.sex, age: parseInt(o.age, 10), height_cm: parseFloat(o.height_cm), weight_kg: parseFloat(o.weight_kg),

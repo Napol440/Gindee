@@ -685,6 +685,30 @@ class WeightIn(BaseModel):
         return round(v, 1)
 
 
+class DailyIntakeIn(BaseModel):
+    water_cups: Optional[float] = Field(default=None, ge=0, le=60)
+    msg_mg: Optional[float] = Field(default=None, ge=0, le=10000)
+
+
+class SupplementIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    dose: Optional[str] = Field(default=None, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def _supplement_name(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("supplement name required")
+        return value
+
+    @field_validator("dose")
+    @classmethod
+    def _supplement_dose(cls, value):
+        value = value.strip() if value else None
+        return value or None
+
+
 @router.get("/weights")
 def get_weights(user_id: str = Depends(current_user)) -> dict:
     tz = ZoneInfo(_tz_name(user_id))
@@ -706,6 +730,65 @@ def add_weight(body: WeightIn, user_id: str = Depends(current_user)) -> dict:
         conn.execute("UPDATE user_profile SET weight_kg = ?, updated_at = ? WHERE user_id = ?",
                      (body.weight_kg, int(time.time()), user_id))
     return get_weights(user_id)
+
+
+@router.get("/intake")
+def get_daily_intake(user_id: str = Depends(current_user)) -> dict:
+    day = _local_today(user_id).isoformat()
+    with db.db() as conn:
+        row = conn.execute(
+            "SELECT water_cups, msg_mg FROM daily_intake WHERE user_id = ? AND local_date = ?",
+            (user_id, day)).fetchone()
+        supplements = conn.execute(
+            "SELECT id, name, dose, taken_at FROM supplement_log "
+            "WHERE user_id = ? AND local_date = ? ORDER BY taken_at DESC",
+            (user_id, day)).fetchall()
+    cups = float(row["water_cups"]) if row else 0.0
+    msg_mg = float(row["msg_mg"]) if row else 0.0
+    return {"date": day, "water_cups": cups, "cup_ml": 240,
+            "water_ml": round(cups * 240), "msg_mg": msg_mg,
+            "supplements": [{"id": r["id"], "name": r["name"], "dose": r["dose"],
+                             "taken_at": r["taken_at"]} for r in supplements]}
+
+
+@router.put("/intake")
+def update_daily_intake(body: DailyIntakeIn, user_id: str = Depends(current_user)) -> dict:
+    values = body.model_dump(exclude_unset=True)
+    if not values:
+        raise HTTPException(422, "intake_value_required")
+    day = _local_today(user_id).isoformat()
+    with db.db() as conn:
+        row = conn.execute(
+            "SELECT water_cups, msg_mg FROM daily_intake WHERE user_id = ? AND local_date = ?",
+            (user_id, day)).fetchone()
+        cups = values.get("water_cups", row["water_cups"] if row else 0)
+        msg_mg = values.get("msg_mg", row["msg_mg"] if row else 0)
+        conn.execute(
+            "INSERT INTO daily_intake (user_id, local_date, water_cups, msg_mg, updated_at) "
+            "VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, local_date) DO UPDATE SET "
+            "water_cups=excluded.water_cups, msg_mg=excluded.msg_mg, updated_at=excluded.updated_at",
+            (user_id, day, cups, msg_mg, _iso(_now())))
+    return get_daily_intake(user_id)
+
+
+@router.post("/supplements")
+def add_supplement(body: SupplementIn, user_id: str = Depends(current_user)) -> dict:
+    day = _local_today(user_id).isoformat()
+    with db.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO supplement_log (user_id, local_date, name, dose, taken_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, day, body.name, body.dose, _iso(_now())))
+        entry_id = cur.lastrowid
+    return {"id": entry_id}
+
+
+@router.delete("/supplements/{entry_id}")
+def delete_supplement(entry_id: int, user_id: str = Depends(current_user)) -> dict:
+    with db.db() as conn:
+        cur = conn.execute("DELETE FROM supplement_log WHERE id = ? AND user_id = ?", (entry_id, user_id))
+    if not cur.rowcount:
+        raise HTTPException(404, "not_found")
+    return {"ok": True}
 
 
 @router.delete("/weights/{weight_id}")

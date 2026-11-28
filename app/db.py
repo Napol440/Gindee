@@ -399,6 +399,31 @@ def _migration_v15_line_connection(conn: sqlite3.Connection) -> None:
     conn.execute("INSERT INTO line_connection SELECT DISTINCT user_id FROM line_web_session")
 
 
+def _migration_v15_daily_wellness(conn: sqlite3.Connection) -> None:
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS daily_intake (
+            user_id TEXT NOT NULL,
+            local_date TEXT NOT NULL,
+            water_cups REAL NOT NULL DEFAULT 0,
+            msg_mg REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, local_date)
+        );
+        CREATE TABLE IF NOT EXISTS supplement_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            local_date TEXT NOT NULL,
+            name TEXT NOT NULL,
+            dose TEXT,
+            taken_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_supplement_log_user_date
+            ON supplement_log(user_id, local_date, taken_at);
+        """
+    )
+
+
 MIGRATIONS = [
     ("v1_foundation", _migration_v1_foundation),
     ("v2_food_log", _migration_v2_food_log),
@@ -416,6 +441,7 @@ MIGRATIONS = [
     ("v14_web_auth", _migration_v14_web_auth),
     ("v14_line_profile_reset", _migration_v14_line_profile_reset),
     ("v15_line_connection", _migration_v15_line_connection),
+    ("v15_daily_wellness", _migration_v15_daily_wellness),
 ]
 
 
@@ -639,6 +665,8 @@ def delete_all_user_data(user_id: str) -> None:
         conn.execute("DELETE FROM video_consent WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM video_review WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM weight_log WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM daily_intake WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM supplement_log WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM user_prefs WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM exercise_log WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM meal_plan WHERE user_id = ?", (user_id,))

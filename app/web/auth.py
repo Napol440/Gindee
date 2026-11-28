@@ -96,6 +96,11 @@ class CredentialsIn(BaseModel):
         return value
 
 
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=10, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 def _rate_limited(username: str) -> bool:
     now = int(time.time())
     key = _digest(username.casefold())
@@ -190,6 +195,23 @@ def login(body: CredentialsIn, request: Request, response: Response) -> dict:
     _record_login_failure(body.username, success=True)
     _new_session(row["user_id"], response, request)
     return _account_payload(row["user_id"])
+
+
+@router.post("/password")
+def change_password(body: PasswordChangeIn, request: Request) -> dict:
+    token = request.cookies.get(COOKIE)
+    user_id = session_user(token)
+    if not user_id or not token:
+        raise HTTPException(401, "authentication_required")
+    with db.db() as conn:
+        row = conn.execute("SELECT password_hash FROM web_account WHERE user_id = ?", (user_id,)).fetchone()
+        if not row or not row["password_hash"] or not _password_matches(body.current_password, row["password_hash"]):
+            raise HTTPException(401, "invalid_current_password")
+        conn.execute("UPDATE web_account SET password_hash = ? WHERE user_id = ?",
+                     (_password_hash(body.new_password), user_id))
+        conn.execute("DELETE FROM web_auth_session WHERE user_id = ? AND token != ?",
+                     (user_id, _digest(token)))
+    return {"ok": True}
 
 
 @router.post("/logout")
