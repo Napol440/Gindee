@@ -296,5 +296,14 @@ async def meal_callback(request: Request) -> Response:
         logger.exception("LINE meal webhook parse failed")
         return Response(status_code=400, content="bad request")
     for event in events:
+        # The channel may use /callback for the shared diary while the rich
+        # menu posts the same action payloads used by /webhook. Route those
+        # taps through the menu registry instead of letting the diary handler
+        # ignore unrelated postbacks.
+        if isinstance(event, PostbackEvent) and (event.postback.data or "").startswith("action="):
+            user_id = _user_id(event)
+            if user_id:
+                _handle_postback(event, user_id)
+            continue
         await line_meals.handle_event(event)
     return Response(status_code=200)
