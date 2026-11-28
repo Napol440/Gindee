@@ -39,8 +39,8 @@ class Settings:
     line_channel_access_token: str = field(default_factory=lambda: os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", ""))
     line_bot_url: str = field(default_factory=lambda: os.environ.get("LINE_BOT_URL", ""))
     gindee_base_url: str = field(default_factory=lambda: os.environ.get("GINDEE_BASE_URL", ""))
-    openai_api_key: str = field(default_factory=lambda: os.environ.get("OPENAI_API_KEY", ""))
-    openai_model: str = field(default_factory=lambda: os.environ.get("OPENAI_MODEL", "gpt-6-luna"))
+    openai_api_key: str = field(default_factory=lambda: os.environ.get("OPENAI_API_KEY", "").strip())
+    openai_model: str = field(default_factory=lambda: os.environ.get("OPENAI_MODEL", "").strip() or "gpt-6-luna")
     gemini_coach_api_key: str = field(default_factory=lambda: os.environ.get("GINDEE_COACH_GEMINI_API_KEY", ""))
     # Demo mode: stand-in AI when no key is set, plus one-tap demo data (see app/demo.py).
     demo_mode: bool = field(default_factory=lambda: _get_bool("DEMO_MODE", False))

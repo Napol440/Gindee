@@ -2,6 +2,7 @@ fastapi>=0.110
 uvicorn[standard]>=0.29
 line-bot-sdk>=3.11
 httpx>=0.27
+certifi
 rapidfuzz>=3.6
 pillow>=10.3
 python-dotenv>=1.0

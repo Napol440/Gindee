@@ -29,6 +29,7 @@ Return ONLY valid JSON with no markdown fences, exactly this shape:
     {
       "name_en": "...",
       "name_th": "...",
+      "matched_dish_en": "exact English table name, or null when uncertain",
       "estimated_grams": 0,
       "calories_kcal": 0,
       "protein_g": 0,
@@ -74,6 +75,26 @@ def _load_table() -> list[dict]:
             logger.warning("thai_foods.json unavailable: %s", type(e).__name__)
             _table_cache = []
     return _table_cache
+
+
+def _vision_system_prompt() -> str:
+    """Give the vision model the exact catalog names used by nutrition grounding."""
+    candidates = []
+    for entry in _load_table():
+        aliases = ", ".join(entry.get("aliases") or [])
+        line = f"- {entry.get('dish_en')} | {entry.get('dish_th')}"
+        if aliases:
+            line += f" | aliases: {aliases}"
+        candidates.append(line)
+    if not candidates:
+        return SYSTEM_PROMPT
+    return (
+        SYSTEM_PROMPT
+        + "\n\nThai dish catalog (canonical English | Thai | aliases):\n"
+        + "\n".join(candidates)
+        + "\n\nRecognition notes: Khao Kha Moo is rice with braised pork leg, often with dark gravy, egg, and greens; distinguish it from roast-pork rice when the image supports that distinction. Moo Yang is Thai grilled pork. A composed plate with rice, a main dish, egg, and greens is usually one meal item; do not count small sauces, condiments, or side broth as separate items unless they are substantial servings."
+        + "\nFor each item, set matched_dish_en to exactly one canonical English name from this catalog only when the photo visibly supports that match. Set it to null if the dish is absent or if visually similar dishes cannot be distinguished. Never choose a close catalog match just to fill the field. When matched, use that entry's canonical English and Thai names in name_en and name_th. Keep confidence about dish identification, and state uncertainty in notes."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +210,7 @@ def tips(event, params: dict) -> None:
 
 
 def call_vision_llm(image_bytes: bytes, mime: str = "image/jpeg") -> Optional[dict[str, Any]]:
-    result = llm.call_vision_json(SYSTEM_PROMPT, "Estimate this meal.", image_bytes, mime)
+    result = llm.call_vision_json(_vision_system_prompt(), "Estimate this meal.", image_bytes, mime)
     if result is None:
         return None
     # Basic shape validation.
@@ -298,10 +319,21 @@ def ground_items(items: list[dict]) -> list[dict]:
     grounded = []
     for item in items:
         grams = item.get("estimated_grams") or 0
-        entry = match_dish(item.get("name_en", ""), item.get("name_th", ""))
+        if "matched_dish_en" in item:
+            requested = (item.get("matched_dish_en") or "").strip().casefold()
+            entry = next((row for row in _load_table()
+                          if requested and (row.get("dish_en") or "").strip().casefold() == requested), None)
+        else:
+            # Legacy model replies and typed meals do not include the catalog field.
+            entry = match_dish(item.get("name_en", ""), item.get("name_th", ""))
         computed = compute_from_table(entry, grams) if entry and grams else None
         if computed:
             row = {**item, **computed}
+            row["name_en"] = entry.get("dish_en") or item.get("name_en", "")
+            row["name_th"] = entry.get("dish_th") or item.get("name_th", "")
+        elif entry:
+            row = {**item, "matched_dish_en": entry.get("dish_en"),
+                   "matched_dish_th": entry.get("dish_th"), "source": "ai_estimate"}
         else:
             row = {**item, "source": "ai_estimate"}
         grounded.append(row)

@@ -1,5 +1,6 @@
 """Unit tests for food scanning: dish matching, table math, JSON parsing."""
 
+from app.features import food_scan
 from app.features.food_scan import compute_from_table, match_dish
 from app.llm import extract_json_object, strip_code_fences
 
@@ -114,6 +115,29 @@ class TestComputeFromTable:
         entry = {"per_100g": {"kcal": 100, "protein_g": None,
                               "carbs_g": 1, "fat_g": 1}}
         assert compute_from_table(entry, 100) is None
+
+
+def test_explicit_catalog_match_uses_the_exact_variant(monkeypatch):
+    monkeypatch.setattr(food_scan, "_table_cache", TABLE)
+    grounded = food_scan.ground_items([{
+        "name_en": "Pad Thai", "name_th": "ผัดไทย",
+        "matched_dish_en": "Pad Thai with shrimp", "estimated_grams": 100,
+        "calories_kcal": 999, "protein_g": 1, "carbs_g": 1, "fat_g": 1,
+    }])[0]
+    assert grounded["name_en"] == "Pad Thai with shrimp"
+    assert grounded["name_th"] == "ผัดไทยกุ้ง"
+    assert grounded["calories_kcal"] == 175
+
+
+def test_explicit_uncertain_catalog_match_is_not_fuzzy_forced(monkeypatch):
+    monkeypatch.setattr(food_scan, "_table_cache", TABLE)
+    grounded = food_scan.ground_items([{
+        "name_en": "Pad Thai", "name_th": "ผัดไทย",
+        "matched_dish_en": None, "estimated_grams": 100,
+        "calories_kcal": 210, "protein_g": 8, "carbs_g": 30, "fat_g": 7,
+    }])[0]
+    assert grounded["source"] == "ai_estimate"
+    assert grounded["calories_kcal"] == 210
 
 
 class TestJsonParsing:

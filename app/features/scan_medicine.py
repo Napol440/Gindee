@@ -123,7 +123,7 @@ def handle_image(event, user_id: str) -> None:
 
 
 def call_vision_llm(image_bytes: bytes) -> Optional[dict]:
-    result = llm.call_vision_json(SYSTEM_PROMPT, "Read this medicine label.",
+    result = llm.call_medicine_vision_json(SYSTEM_PROMPT, "Read this medicine label.",
                                   image_bytes)
     if result is None:
         return None

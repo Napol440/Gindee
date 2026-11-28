@@ -65,28 +65,36 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     monkeypatch.setenv("GINDEE_BASE_URL", "https://gindee.test")
     monkeypatch.delenv("GINDEE_SYNC_SECRET", raising=False)
     monkeypatch.setattr(config.settings, "demo_mode", True)
-    monkeypatch.setattr(config.settings, "openai_api_key", "")
-    monkeypatch.setattr(config.settings, "gemini_coach_api_key", "gemini-test-key")
+    monkeypatch.setattr(config.settings, "openai_api_key", "openai-test-key")
 
-    def gemini_reply(url, *, headers, json, timeout):
-        assert url.startswith("https://generativelanguage.googleapis.com/")
-        assert headers["x-goog-api-key"] == "gemini-test-key"
-        prompt = json["contents"][0]["parts"][0]["text"]
+    def openai_reply(url, *, headers, json, timeout):
+        assert url == "https://api.openai.com/v1/responses"
+        assert headers["Authorization"] == "Bearer openai-test-key"
+        prompt = json["input"][0]["content"][0]["text"]
         tip = ("Ask for extra bean sprouts." if "Pad Thai" in prompt
                else "Add vegetables to the soup.")
-        return httpx.Response(
-            200, request=httpx.Request("POST", url),
-            json={"candidates": [{"content": {"parts": [{"text": '{"tip": "' + tip + '"}'}]}}]},
-        )
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "status": "completed",
+            "output": [{"type": "message", "content": [
+                {"type": "output_text", "text": '{"tip": "' + tip + '"}'},
+            ]}],
+        })
 
-    monkeypatch.setattr(llm.httpx, "post", gemini_reply)
+    monkeypatch.setattr(llm.httpx, "post", openai_reply)
     db.init_db()
     db.set_lang(UID, "en")
     client = TestClient(app, base_url="https://gindee.test")
     phone_browser = TestClient(app, base_url="https://gindee.test")
     teammate_browser = TestClient(app, base_url="https://gindee.test")
     replies = []
+    pushes = []
     monkeypatch.setattr(line_client, "safe_reply", lambda token, messages: replies.extend(messages))
+
+    def reject_push(user_id, messages):
+        pushes.extend((user_id, message.text) for message in messages)
+        return False  # The actual reply must work even when the acknowledgement cannot be sent.
+
+    monkeypatch.setattr(line_client, "safe_push", reject_push)
 
     async def estimate(*args):
         return {"is_food": True, "items": [MEAL]}
@@ -112,18 +120,24 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
             event["message"]["quoteToken"] = "quote"
         body = json.dumps({"events": [event]}).encode()
         signature = hmac.new(config.settings.line_channel_secret.encode(), body, hashlib.sha256)
+        pushed_before = len(pushes)
         assert client.post("/callback", content=body, headers={
             "X-Line-Signature": base64.b64encode(signature.digest()).decode(),
         }).status_code == 200
+        expected_push = [(event["source"]["userId"], "Fetching...")] if event_type == "message" else []
+        assert pushes[pushed_before:] == expected_push
         return replies[-1]
 
     assert client.post("/callback", content=b"{}", headers={"X-Line-Signature": "bad"}).status_code == 401
     assert not replies
     welcome = callback("follow", follow={"isUnblocked": False})
     assert "🥗 Hello! I’m your personal nutrition assistant." in welcome.text
-    assert "connect to GinDee to sync your data" in welcome.text
+    assert "Tap Connect GinDee" in welcome.text
+    assert "Tap Log meal" in welcome.text and "send Today" in welcome.text
     assert welcome.quick_reply.items[0].action.label == "Connect GinDee"
 
+    help_reply = callback("message", message={"type": "text", "id": "100", "text": "Help"})
+    assert help_reply.text == welcome.text
     connect = callback("message", message={"type": "text", "id": "101", "text": "Connect GinDee"})
     uri = connect.quick_reply.items[0].action.uri
     assert uri.startswith("https://gindee.test/#line-link=")
@@ -231,3 +245,35 @@ def test_signed_callback_syncs_directly(tmp_path, monkeypatch):
     assert client.post("/api/line/session", json={"token": new_link}).status_code == 200
     assert client.get("/api/me").json()["prefs"]["display_name"] == "Test diary"
     assert len(client.get("/api/day").json()["entries"]) == 3
+
+    reset_summary = callback("message", message={"type": "text", "id": "115", "text": "Today"})
+    assert "Forget profile" in [item.action.label for item in reset_summary.quick_reply.items]
+    reset_confirmation = callback("message", message={"type": "text", "id": "116", "text": "Forget profile"})
+    assert "Permanently delete" in reset_confirmation.text
+    assert client.get("/api/me").json()["onboarded"]
+    assert len(client.get("/api/day").json()["entries"]) == 3
+
+    reset_action = reset_confirmation.quick_reply.items[0].action.data
+    foreign_attempt = callback("postback", source=teammate, postback={"data": reset_action})
+    assert "no longer valid" in foreign_attempt.text
+    assert len(teammate_browser.get("/api/day").json()["entries"]) == 1
+
+    reset = callback("postback", postback={"data": reset_action})
+    assert "profile and diary have been reset" in reset.text
+    assert "Create profile" in [item.action.label for item in reset.quick_reply.items]
+    assert client.get("/api/me").json()["detail"] == "line_session_expired"
+    assert teammate_browser.get("/api/me").json()["line_connected"]
+
+    fresh_link = profile_link("117", "Create profile")
+    assert client.post("/api/line/session", json={"token": fresh_link}).status_code == 200
+    fresh_user = client.get("/api/me").json()
+    assert not fresh_user["onboarded"] and fresh_user["prefs"]["display_name"] == ""
+    assert client.get("/api/day").json()["entries"] == []
+    assert client.post("/api/log", json={
+        "slot": "lunch", "items": [{**MEAL, "name_en": "New diary lunch"}],
+    }).status_code == 200
+
+    replay = callback("postback", postback={"data": reset_action})
+    assert "no longer valid" in replay.text
+    assert len(client.get("/api/day").json()["entries"]) == 1
+    assert len(teammate_browser.get("/api/day").json()["entries"]) == 1

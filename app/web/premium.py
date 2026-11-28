@@ -24,7 +24,7 @@ from app.web.api import current_user
 
 router = APIRouter(prefix="/api")
 
-PRICE_THB = 79  # shown on the paywall; demo only
+PRICE_THB = 99  # shown on the paywall; demo only
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -204,7 +204,7 @@ def micros(body: MicrosIn, user_id: str = Depends(require_premium)) -> dict:
             x["grams"] += e.get("grams") or 0
     lines = [f"- {k}: eaten {v['times']}x, ~{round(v['grams'] / v['times']) if v['grams'] else '?'} g each"
              for k, v in sorted(dishes.items(), key=lambda kv: -kv[1]["times"])[:40]]
-    key = f"{start}..{end}:" + hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
+    key = f"openai-micros:{demo.ai_mode()}:{start}..{end}:" + hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
     with db.db() as conn:
         row = conn.execute("SELECT payload FROM nutrient_report WHERE user_id = ? AND period_key = ?",
                            (user_id, key)).fetchone()

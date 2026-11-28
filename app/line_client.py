@@ -1,9 +1,11 @@
 """LINE API client helpers: reply/push wrappers (reply-only by default), content download."""
 
 import logging
+import os
 from contextlib import contextmanager
 from typing import Optional
 
+import certifi
 from linebot.v3.messaging import (
     ApiClient,
     Configuration,
@@ -20,17 +22,22 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _api_configuration() -> Configuration:
+    return Configuration(
+        access_token=settings.line_channel_access_token,
+        ssl_ca_cert=os.environ.get("SSL_CERT_FILE") or certifi.where(),
+    )
+
+
 @contextmanager
 def api():
-    config = Configuration(access_token=settings.line_channel_access_token)
-    with ApiClient(config) as client:
+    with ApiClient(_api_configuration()) as client:
         yield MessagingApi(client)
 
 
 @contextmanager
 def blob_api():
-    config = Configuration(access_token=settings.line_channel_access_token)
-    with ApiClient(config) as client:
+    with ApiClient(_api_configuration()) as client:
         yield MessagingApiBlob(client)
 
 

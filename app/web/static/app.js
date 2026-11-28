@@ -109,13 +109,14 @@ var T = {
     in_sodium: 'You have a low-sodium goal. Go easy on fish sauce and soy sauce, and skip the soup broth where you can.',
     in_good: 'Nicely balanced so far: protein on track and {n} kcal still available.',
     point_shoot: 'Point, shoot, logged.', scan_sub: 'Gindee reads the plate, names the dish in Thai, and turns it into one score.',
-    tap_photo: 'Tap to take or upload a photo', drop_here: 'or drop an image here', capture: 'Take photo',
+    tap_photo: 'Choose how to add your meal photo', drop_here: 'or drop an image here', capture: 'Take photo', upload_photo: 'Upload photo',
+    camera_permission: 'Allow camera access to take a photo of your meal.', camera_starting: 'Opening camera…', camera_unavailable: 'Camera access is unavailable. Check browser permission or upload a photo instead.', camera_denied: 'Camera access was denied. Allow it in your browser settings, or upload a photo instead.', camera_secure: 'Camera access requires a secure page. Open Gindee using HTTPS, or upload a photo instead.', capture_photo: 'Capture photo',
     scan_off: 'Photo scanning isn\u2019t configured on this server. Search the Thai food table instead.',
     or_search: 'Search the Thai food table', search_ph: 'e.g. pad thai, ส้มตำ, khao man gai',
     popular: 'Common Thai dishes', per100: 'per 100 g', no_results: 'No dishes match. Add it manually below.',
     add_custom: 'Add a custom item', analyzing: 'Analyzing your meal\u2026', analyzing_sub: 'Identifying dishes and estimating portions.',
     detected: 'Detected', confidence: '{c} confidence', conf_low: 'Low', conf_medium: 'Medium', conf_high: 'High',
-    your_plate: 'Your plate', plate_sub: 'Adjust each portion. Totals update live.', total: 'Total',
+    your_plate: 'Your plate', plate_sub: 'Adjust each portion. Totals update live.', catalog_unmatched: 'We couldn’t confidently match this item to the Thai dish catalog. Check its name, remove it, or add the correct dish before logging.', total: 'Total',
     log_as: 'Log as', breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack',
     save_meal: 'Log meal', scan_again: 'Start over', add_more: 'Add another dish', remove: 'Remove',
     src_table: 'Thai food table', src_ai: 'AI estimate', src_manual: 'Manual',
@@ -336,13 +337,14 @@ var T = {
     in_sodium: 'คุณตั้งเป้าลดโซเดียม ระวังน้ำปลาและซีอิ๊ว และเลี่ยงการซดน้ำแกงถ้าทำได้',
     in_good: 'สมดุลดีมาก โปรตีนตามเป้า และยังเหลืออีก {n} kcal',
     point_shoot: 'ถ่าย แล้วบันทึกได้เลย', scan_sub: 'Gindee อ่านจานอาหาร บอกชื่อเมนูไทย และสรุปเป็นคะแนนเดียว',
-    tap_photo: 'แตะเพื่อถ่ายหรืออัปโหลดรูป', drop_here: 'หรือลากรูปมาวางที่นี่', capture: 'ถ่ายรูป',
+    tap_photo: 'เลือกรูปแบบการเพิ่มภาพอาหาร', drop_here: 'หรือลากรูปมาวางที่นี่', capture: 'ถ่ายรูป', upload_photo: 'อัปโหลดรูป',
+    camera_permission: 'อนุญาตให้ใช้กล้องเพื่อถ่ายรูปอาหาร', camera_starting: 'กำลังเปิดกล้อง…', camera_unavailable: 'ไม่สามารถใช้กล้องได้ โปรดตรวจสอบสิทธิ์ในเบราว์เซอร์หรืออัปโหลดรูปแทน', camera_denied: 'ไม่ได้รับอนุญาตให้ใช้กล้อง โปรดอนุญาตในการตั้งค่าเบราว์เซอร์หรืออัปโหลดรูปแทน', camera_secure: 'การใช้กล้องต้องเปิดผ่านหน้าเว็บที่ปลอดภัย โปรดเปิด Gindee ผ่าน HTTPS หรืออัปโหลดรูปแทน', capture_photo: 'ถ่ายภาพ',
     scan_off: 'เซิร์ฟเวอร์นี้ยังไม่ได้ตั้งค่าการสแกนรูป ค้นหาจากตารางอาหารไทยแทนได้',
     or_search: 'ค้นหาจากตารางอาหารไทย', search_ph: 'เช่น ผัดไทย ส้มตำ ข้าวมันไก่',
     popular: 'เมนูไทยยอดนิยม', per100: 'ต่อ 100 กรัม', no_results: 'ไม่พบเมนูนี้ เพิ่มเองได้ด้านล่าง',
     add_custom: 'เพิ่มรายการเอง', analyzing: 'กำลังวิเคราะห์อาหาร\u2026', analyzing_sub: 'กำลังระบุเมนูและประมาณปริมาณ',
     detected: 'ตรวจพบ', confidence: 'ความมั่นใจ{c}', conf_low: 'ต่ำ', conf_medium: 'ปานกลาง', conf_high: 'สูง',
-    your_plate: 'จานของคุณ', plate_sub: 'ปรับปริมาณแต่ละรายการ ผลรวมจะอัปเดตทันที', total: 'รวม',
+    your_plate: 'จานของคุณ', plate_sub: 'ปรับปริมาณแต่ละรายการ ผลรวมจะอัปเดตทันที', catalog_unmatched: 'ยังจับคู่เมนูนี้กับฐานข้อมูลอาหารไทยได้ไม่มั่นใจ โปรดตรวจชื่อ ลบรายการ หรือเพิ่มเมนูที่ถูกต้องก่อนบันทึก', total: 'รวม',
     log_as: 'บันทึกเป็น', breakfast: 'เช้า', lunch: 'กลางวัน', dinner: 'เย็น', snack: 'ของว่าง',
     save_meal: 'บันทึกมื้อ', scan_again: 'เริ่มใหม่', add_more: 'เพิ่มเมนู', remove: 'ลบ',
     src_table: 'ตารางอาหารไทย', src_ai: 'ประมาณการโดย AI', src_manual: 'กรอกเอง',
@@ -801,7 +803,7 @@ var S = {
   theme: store('gindee.theme') || 'system',
   view: 'today', me: null, account: null, day: null, dayDate: null, hist: null, histDays: 7, macro: 'all', macroDate: null, weights: null, meds: null,
   scan: { stage: 'idle', items: [], photo: null, date: null, slot: guessSlot(), confidence: null, notes: '', q: '', results: null, err: '' },
-  ex: null, exDays: 7, exForm: null, plan: null, planStart: null, pAdd: null, pTarget: null, modal: null, onb: null, busy: false
+  ex: null, exDays: 7, exForm: null, plan: null, planStart: null, pAdd: null, pTarget: null, modal: null, cameraStream: null, onb: null, busy: false
 };
 
 /* ------------------------------------------------------------------ *
@@ -866,6 +868,7 @@ function openModal(html, wide, label) {
   if (f) f.focus();
 }
 function closeModal() {
+  stopMealCamera();
   document.getElementById('modal').innerHTML = ''; S.modal = null;
   if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
 }
@@ -1039,11 +1042,11 @@ function vLog() {
   return '<div class="view wrap"><section class="hero"><div class="eyebrow">' + t('scan_meal') + '</div><h1>' + t('point_shoot') + '</h1><div class="sub">' + t('scan_sub') + '</div></section>' +
     '<div class="grid">' +
     (avail
-      ? '<div class="c7 col" style="gap:18px;min-width:0"><button class="card viewfinder" data-act="pickphoto" id="drop" aria-label="' + esc(t('tap_photo')) + '"><div class="frame">' +
+      ? '<div class="c7 col" style="gap:14px;min-width:0"><div class="card viewfinder" id="drop" aria-label="' + esc(t('drop_here')) + '"><div class="frame">' +
         ['top:0;left:0;border-top:2px solid;border-left:2px solid;border-radius:14px 0 0 0', 'top:0;right:0;border-top:2px solid;border-right:2px solid;border-radius:0 14px 0 0', 'bottom:0;left:0;border-bottom:2px solid;border-left:2px solid;border-radius:0 0 0 14px', 'bottom:0;right:0;border-bottom:2px solid;border-right:2px solid;border-radius:0 0 14px 0']
           .map(function (s) { return '<span style="' + s + '"></span>'; }).join('') +
-        '<div class="msg">' + ic('cam', 30, 'rgba(255,255,255,.55)') + '<div>' + t('tap_photo') + '</div><div style="font-size:12px;opacity:.7">' + t('drop_here') + '</div></div></div>' +
-        '<span class="btn shutter">' + ic('cam', 15) + t('capture') + '</span></button>' + describeCard() + '</div>'
+        '<div class="msg">' + ic('cam', 30, 'rgba(255,255,255,.55)') + '<div>' + t('drop_here') + '</div></div></div></div>' +
+        '<div class="row wrapx" style="gap:10px"><button class="btn lg" data-act="takephoto">' + ic('cam', 16) + t('capture') + '</button><button class="btn lg ghost" data-act="uploadphoto">' + ic('upload', 16) + t('upload_photo') + '</button></div>' + describeCard() + '</div>'
       : '') +
     '<div class="card ' + (avail ? 'c5' : 'c7') + ' pad-lg" id="searchcard">' + searchPanel() + '</div>' +
     (avail ? '' : '<div class="card w c5 row" style="align-items:flex-start;align-self:start"><div class="ic" style="color:var(--blue)">' + ic('cam') + '</div><div><h3>' + t('scan_meal') + '</h3><div class="cap" style="margin-top:4px">' + t('scan_off') + '</div></div></div>') +
@@ -1126,6 +1129,7 @@ function vReview() {
     (sc.items.length ? sc.items.map(function (it, i) {
       var f = itemFactor(it), max = Math.max(600, Math.round((it.base.grams || 100) * 2.5 / 10) * 10);
       return '<div style="margin-bottom:22px"><div class="between" style="margin-bottom:6px"><div class="grow"><div style="font-size:15px;font-weight:500" class="ellipsis">' + esc(dishName(it)) + '</div>' +
+        (it.catalog_match === false ? '<div class="tiny" style="color:var(--warn)">' + esc(t('catalog_unmatched')) + '</div>' : '') +
         '<div class="tiny">' + t(it.source === 'thai_table' ? 'src_table' : it.source === 'ai_estimate' ? 'src_ai' : 'src_manual') + '</div></div>' +
         (det() ? '<span class="cap num" data-k="' + i + '">' + nf(it.base.kcal * f) + ' kcal</span>' : '') +
         '<button class="iconbtn danger" data-act="rmitem" data-i="' + i + '" aria-label="' + esc(t('remove') + ' ' + dishName(it)) + '">' + ic('x', 15) + '</button></div>' +
@@ -1697,7 +1701,7 @@ function vBuddy() {
 
 /* ---------- Premium paywall ---------- */
 function vPremium() {
-  var P = S.premium || { price_thb: 79 }, on = S.me.prefs.premium;
+  var P = S.premium || { price_thb: 99 }, on = S.me.prefs.premium;
   var feats = [['search', 'search', 'sky'], ['bolt', 'micros', 'violet'], ['target', 'nudges', 'mint'], ['chart', 'report', 'mint'], ['star', 'looks', 'peach']];
   return '<div class="view">' + sectionHead(t('premium'), t('premium_title'), t('premium_sub')) + '<div class="wrap"><div class="grid">' +
     feats.map(function (f) { return '<div class="card c6 row" style="align-items:flex-start"><div class="ic tint-' + f[2] + '">' + ic(f[0]) + '</div><div><h3>' + t('pf_' + f[1]) + '</h3><div class="cap" style="margin-top:4px">' + t('pf_' + f[1] + '_sub') + '</div></div></div>'; }).join('') +
@@ -1923,6 +1927,14 @@ function mCustom() {
     '<div class="field"><label for="cf">' + t('fat') + ' (g)</label><input class="input num" id="cf" type="number" min="0" max="500" value="0"></div>' +
     '</div><div class="hr"></div><div class="row" style="gap:10px"><button class="btn" type="submit">' + ic('plus', 14) + t('add') + '</button><button class="btn ghost" type="button" data-act="closemodal">' + t('cancel') + '</button></div></form>';
 }
+function mCamera() {
+  return modalHead(t('capture'), t('camera_permission')) +
+    '<video id="meal-camera-video" class="camera-preview" autoplay playsinline muted aria-label="' + esc(t('capture')) + '"></video>' +
+    '<div id="meal-camera-status" class="tiny" role="status" style="margin-top:8px">' + t('camera_starting') + '</div>' +
+    '<canvas id="meal-camera-canvas" hidden></canvas>' +
+    '<div class="row wrapx" style="gap:10px;margin-top:16px"><button class="btn" id="camera-capture" data-act="capture-camera" disabled>' + ic('cam', 15) + t('capture_photo') + '</button>' +
+    '<button class="btn ghost" data-act="closemodal">' + t('cancel') + '</button></div>';
+}
 function mConfirmDelete() {
   return '<div style="text-align:center"><div class="ic" style="margin:0 auto 16px;width:52px;height:52px;border-radius:16px;color:var(--care);background:var(--care-soft)">' + ic('trash', 22) + '</div>' +
     '<h3 style="font-size:22px">' + t('delete_all_q') + '</h3><div class="cap" style="margin:10px 0 24px">' + t('delete_all_sub') + '</div>' +
@@ -1932,7 +1944,8 @@ function renderModal() {
   var m = S.modal;
   if (!m) { document.getElementById('modal').innerHTML = ''; return; }
   if (m === 'photo') { openModal(modalHead(esc(S.photoView.cap), '') + '<img class="photo-big" src="' + esc(S.photoView.url) + '" alt="' + esc(S.photoView.cap) + '">' + (S.photoView.credit ? '<div class="tiny" style="margin-top:8px">' + esc(S.photoView.credit) + '</div>' : ''), true, S.photoView.cap); return; }
-  if (m === 'weight') openModal(mWeight(), false, t('log_weight'));
+  if (m === 'camera') openModal(mCamera(), true, t('capture'));
+  else if (m === 'weight') openModal(mWeight(), false, t('log_weight'));
   else if (m === 'goal') openModal(mGoal(), false, t('set_goal_w'));
   else if (m === 'custom') openModal(mCustom(), false, t('add_custom'));
   else if (m === 'delete') openModal(mConfirmDelete(), false, t('delete_all_q'));
@@ -1983,6 +1996,70 @@ function readPreview(file) {
     var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { res(null); }; r.readAsDataURL(file);
   });
 }
+function stopMealCamera() {
+  var stream = S.cameraStream;
+  if (!stream) return;
+  S.cameraStream = null;
+  stream.getTracks().forEach(function (track) { track.stop(); });
+  var video = document.getElementById('meal-camera-video');
+  if (video) { video.pause(); video.srcObject = null; }
+}
+function startMealCamera() {
+  if (!window.isSecureContext) {
+    toast(t('camera_secure'), true); return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast(t('camera_unavailable'), true); return;
+  }
+  S.modal = 'camera';
+  renderModal();
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+    .then(function (stream) {
+      if (S.modal !== 'camera') { stream.getTracks().forEach(function (track) { track.stop(); }); return; }
+      S.cameraStream = stream;
+      var video = document.getElementById('meal-camera-video');
+      if (!video) { stopMealCamera(); closeModal(); return; }
+      function enablePreview() {
+        var playing;
+        try { playing = video.play(); } catch (e) { stopMealCamera(); closeModal(); toast(t('camera_unavailable'), true); return; }
+        var ready = function () {
+          var status = document.getElementById('meal-camera-status');
+          var capture = document.getElementById('camera-capture');
+          if (status) status.textContent = '';
+          if (capture) capture.disabled = false;
+        };
+        if (playing && playing.then) playing.then(ready).catch(function () { stopMealCamera(); closeModal(); toast(t('camera_unavailable'), true); });
+        else ready();
+      }
+      video.addEventListener('loadedmetadata', enablePreview, { once: true });
+      video.srcObject = stream;
+      if (video.readyState >= 1) enablePreview();
+    })
+    .catch(function (error) {
+      if (S.modal !== 'camera') return;
+      closeModal();
+      toast(error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')
+        ? t('camera_denied') : t('camera_unavailable'), true);
+    });
+}
+function captureMealCamera() {
+  var video = document.getElementById('meal-camera-video');
+  var canvas = document.getElementById('meal-camera-canvas');
+  var button = document.getElementById('camera-capture');
+  if (!video || !canvas || !video.videoWidth || !video.videoHeight) return;
+  if (button) button.disabled = true;
+  var scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob(function (blob) {
+    if (!blob) {
+      if (button) button.disabled = false;
+      toast(t('scan_failed'), true); return;
+    }
+    stopMealCamera(); closeModal(); scanFood(blob);
+  }, 'image/jpeg', 0.86);
+}
 function downscale(file) {
   /* Shrink big phone photos before upload: faster, cheaper, still plenty for the model. */
   return new Promise(function (res) {
@@ -2004,7 +2081,7 @@ function applyEstimate(res) {
   var sc = S.scan;
   if (!res.is_food || !res.items.length) { sc.stage = 'idle'; render(); toast(sc.descr ? t('not_food_text') : t('not_food'), true); return; }
   sc.items = res.items.map(function (it) {
-    return { name_en: it.name_en, name_th: it.name_th, source: it.source, grams: it.grams || 0, pct: 100, allergens: it.allergens || [],
+    return { name_en: it.name_en, name_th: it.name_th, source: it.source, catalog_match: it.catalog_match, grams: it.grams || 0, pct: 100, allergens: it.allergens || [],
       base: { grams: it.grams || 0, kcal: it.kcal, protein_g: it.protein_g, carbs_g: it.carbs_g, fat_g: it.fat_g } };
   });
   sc.confidence = res.confidence; sc.notes = res.notes; resetPlateTips(sc); sc.stage = 'review'; render(true);
@@ -2083,12 +2160,13 @@ function bindDrop() {
 /* ------------------------------------------------------------------ *
  * Events
  * ------------------------------------------------------------------ */
-var fileTarget = 'food';
-document.getElementById('file').addEventListener('change', function (e) {
-  var f = e.target.files && e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  scanFood(f);
-});
+function bindScanInput(id) {
+  document.getElementById(id).addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (f) scanFood(f);
+  });
+}
+bindScanInput('file-upload');
 
 document.addEventListener('click', function (e) {
   if (e.target.closest('[data-stop]') && !e.target.closest('[data-act]')) return;
@@ -2111,7 +2189,9 @@ document.addEventListener('click', function (e) {
       setTimeout(function () { var q = document.getElementById('foodq'); if (q) q.focus(); }, 60); return;
     case 'go-trends':
       S.scrollTo = 'weight'; go('#/history'); return;
-    case 'pickphoto': fileTarget = 'food'; document.getElementById('file').click(); return;
+    case 'takephoto': startMealCamera(); return;
+    case 'uploadphoto': document.getElementById('file-upload').click(); return;
+    case 'capture-camera': captureMealCamera(); return;
     case 'pickfood':
       var list = sc.results || sc.popular || []; var d = list[+el.getAttribute('data-i')];
       if (d) { addDishToPlate(d); render(true); toast(t('added')); } return;

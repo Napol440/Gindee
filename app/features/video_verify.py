@@ -220,7 +220,7 @@ def _analyze_video(video_bytes: bytes,
         for img_path in picks:
             with open(img_path, "rb") as f:
                 data = f.read()
-            r = llm.call_vision_json(
+            r = llm.call_medicine_vision_json(
                 VIDEO_SYSTEM_PROMPT,
                 "Check these frames from a short video.",
                 data, "image/jpeg",

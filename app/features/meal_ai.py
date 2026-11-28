@@ -155,7 +155,7 @@ def coach_meal(items: list[dict], *, goal: str = "maintain", conditions: Optiona
         ctx.append(f"Already eaten today before this meal: {round(eaten_kcal)} kcal")
     user_text = "\n".join(ctx) + f"\nThis meal ({round(meal_kcal)} kcal):\n" + _meal_lines(items)
     prompt = COACH_PROMPT.replace("{lang_name}", "Thai" if lang == "th" else "English")
-    raw = llm.call_coach_json(prompt, user_text)
+    raw = llm.call_text_json(prompt, user_text)
     if not isinstance(raw, dict):
         return None
 

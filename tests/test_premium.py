@@ -37,7 +37,7 @@ def log(c, h, name="Pad Thai", slot="lunch", kcal=500, p=30, carbs=55, fat=14):
 
 def test_paywall_and_report(client):
     h = user(client)
-    assert client.get("/api/premium", headers=h).json() == {"premium": False, "since": None, "price_thb": 79, "demo": True}
+    assert client.get("/api/premium", headers=h).json() == {"premium": False, "since": None, "price_thb": 99, "demo": True}
     assert client.get("/api/report", headers=h).status_code == 402
     assert client.post("/api/report/micros", json={"days": 7}, headers=h).status_code == 402
 
