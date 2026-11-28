@@ -178,7 +178,10 @@ def test_food_search_online(client, monkeypatch):
 
     def fake(url, *, json, headers, timeout):
         assert url == "https://api.openai.com/v1/responses"
-        assert json["tools"] == [{"type": "web_search"}]
+        assert json["tools"] == [{
+            "type": "web_search", "search_context_size": "medium",
+            "user_location": {"type": "approximate", "country": "TH", "timezone": "Asia/Bangkok"},
+        }]
         assert json["tool_choice"] == "required"
         calls.append(json["input"][0]["content"][0]["text"])
         return httpx.Response(200, request=httpx.Request("POST", url), json={

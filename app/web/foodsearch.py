@@ -1,7 +1,7 @@
 """Food Search (Premium): foods to buy or cook today that fit what you still need.
 
-With an OpenAI API key, the model uses OpenAI web search for real dishes and products available in Thailand, with estimated
-nutrition and a source link. Gindee itself then sorts every result into
+With an OpenAI API key, the model uses OpenAI web search for real dishes and
+products available in Thailand, with estimated nutrition and a source link. Gindee itself then sorts every result into
 nutrition categories from its numbers (it doesn't trust the model's labels),
 checks allergens, and hides foods that clash with the user's allergies or diet.
 Without a key (or if the web search fails) it falls back to the Thai food table.

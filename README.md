@@ -7,7 +7,7 @@ Eat well, the Thai way. Gindee is a Thai food calorie tracker with photo meal sc
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env          # add OPENAI_API_KEY to enable photo scanning
+cp .env.example .env          # add OPENAI_API_KEY to enable AI features
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
@@ -22,7 +22,7 @@ Open http://localhost:8000. Screens:
 | **Exercise** | Log 11 activity types (walk, run, cycle, swim, strength, yoga, HIIT, football, badminton, Muay Thai, other) with duration, intensity, distance; calories estimated from MET × body weight or taken from your watch; 7/30-day active minutes; 150 min/week WHO goal; Strava / Apple Health / Health Connect cards (coming soon) |
 | **Circle** | Friends & family: start a circle or join with a 6-character invite code. A streak board shows each member's buddy, streak, today's score, active minutes and (if they allow it) today's meal names; send one cheer a day per person. Calories, weight and health settings are never shared. `scripts/demo_seed.py` fills a running server with a demo family for presentations |
 | **Buddy** | XP and levels from logging, balanced meals, exercise and weigh-ins; 3 daily quests (same for everyone each day); 11 badges; unlockable buddy looks (chef hat Lv 3, shades Lv 5, crown for a 7-day streak, golden and sakura bowls with Premium). All derived from logged data, never rewarding eating less |
-| **Food Search** (Premium, in Log) | Search online for foods you can get in Thailand today (street food, 7-Eleven/FamilyMart items, recipes) that fit your remaining calories, protein, diet and allergies. Uses OpenAI web search; Gindee sorts results into High protein / Light / Low carb / Low sodium / Balanced from the numbers, hides allergy clashes and links sources. Falls back to the Thai food table without a key. Cached per day |
+| **Food Search** (Premium, in Log) | Search online for foods you can get in Thailand today (street food, 7-Eleven/FamilyMart items, recipes) that fit your remaining calories, protein, diet and allergies. Uses OpenAI's Responses API web-search tool; Gindee sorts results into High protein / Light / Low carb / Low sodium / Balanced from the numbers, hides allergy clashes and links sources. Falls back to the Thai food table without a key. Cached per day |
 | **Allergies** | Chosen at sign-up (peanuts, tree nuts, shellfish, fish incl. fish sauce, egg, milk, soy, wheat/gluten, sesame, plus free text) and in Settings. Meals that may contain them show a red alert (typical-recipe knowledge + AI + name keywords, `app/allergens.py`); meal plans, protein ideas, tips and Food Search avoid them |
 | **Meal photos** | Scanned photos are saved with the meal (re-encoded, max 1024 px, location data stripped) and shown in History and Today. In the Circle, **Today's plates** shows members' photos; tap to enlarge. Shared only while a member shares meals; links are signed and expire |
 | **Premium** | Paywall (฿79/month, **demo**: no payment provider connected, upgrade is a free switch). Unlocks daily nutrient nudges and a custom protein goal, exclusive buddy looks, the **deep report** (7/30 days: averages vs targets, findings, weekday pattern, top/best/toughest meals, printable) and an **AI micronutrient estimate** (sodium, sugar, fibre, iron, magnesium, calcium, potassium, vitamins A and C vs adult reference values, cached per period) |
@@ -38,13 +38,24 @@ Medicine reminders remain in the LINE bot only; the web app doesn't show them.
 
 **Identity:** the browser generates an id stored in `localStorage` and sends it as `X-Gindee-User`. This is device-level identity for a prototype, **not authentication** — add real auth before exposing it publicly. Web users are stored as `web:<id>` and never receive LINE pushes.
 
+### Deploy the complete app on Render
+
+The repository includes `render.yaml` for deploying the web app and FastAPI backend together as one **free** Render web service. The free service has an ephemeral filesystem, so SQLite data and uploaded meal photos can be lost whenever Render restarts, redeploys, or spins the service down. Use this setup for a demo or trial, not for storing data you need to keep.
+
+1. Push this repository, including `render.yaml`, to GitHub.
+2. In Render, choose **New → Blueprint**, connect the GitHub repository, and apply the Blueprint.
+3. Enter `OPENAI_API_KEY` when Render prompts for it. Add `LINE_CHANNEL_SECRET` and `LINE_CHANNEL_ACCESS_TOKEN` in the service's environment settings if you want the LINE bot enabled.
+4. Once Render provides the public service URL, set `GINDEE_BASE_URL` to that URL if you use the LINE bot's connect links. Set the LINE webhook to `https://<your-service>.onrender.com/callback` for Connect GinDee and the shared diary. The existing `/webhook` route serves the rich-menu bot workflows.
+
+The service listens on Render's `$PORT` and exposes `/healthz` as its health check. Keep it as one instance: the app uses SQLite and runs its reminder scheduler inside the web process. Free Render services spin down after 15 minutes without traffic and can take about a minute to wake up. Render requires a paid service for persistent disks; its free Postgres database expires after 30 days. OpenAI API usage is billed separately by OpenAI.
+
 ### Demo mode (presentations)
 
 ```bash
 DEMO_MODE=true .venv/bin/uvicorn app.main:app --port 8000 --reload
 ```
 
-A yellow **Demo** label appears next to the logo. **Settings → Load demo data** (or "Load the demo profile" on the sign-up screen) fills your device with a two-week profile: meals, exercise, weight, a meal plan, Premium and a family circle with cheers. Without `OPENAI_API_KEY`, AI features (photo scan, typed meals, tips, micronutrients) use a built-in stand-in that answers from the Thai food table and says "Demo mode" in its notes; photos get a sample plate, not a real reading. Add a real key and the real model takes over automatically. Medicine label and dose video checks use a separate `OPENROUTER_API_KEY`.
+A yellow **Demo** label appears next to the logo. **Settings → Load demo data** (or "Load the demo profile" on the sign-up screen) fills your device with a two-week profile: meals, exercise, weight, a meal plan, Premium and a family circle with cheers. Without `OPENAI_API_KEY`, AI features (photo scan, typed meals, tips, micronutrients) use a built-in stand-in that answers from the Thai food table and says "Demo mode" in its notes; photos get a sample plate, not a real reading. Add a real key and the real model takes over automatically. Medicine and video checks in the LINE bot still need a real key.
 
 ## LINE bot
 
@@ -66,7 +77,7 @@ LINE Official Account bot for Thai food calorie estimation, food logging, medici
 
 - **FastAPI + line-bot-sdk v3** — reply-API driven except scheduler pushes and async form-check results.
 - **SQLite (WAL)** — migrations v1–v5 in `app/db.py`.
-- **OpenAI Responses API** (`app/llm.py`) — meal descriptions, photos, coaching, micronutrient estimates, and web food search. Set `OPENAI_API_KEY` on the server. `OPENAI_MODEL` defaults to `gpt-6.1-terra`.
+- **OpenAI API** (`app/llm.py`) — Responses for meal descriptions, meal photos, coaching, micronutrient estimates, and Food Search. Medicine label scans and dose verification use Chat Completions. Both use `OPENAI_API_KEY` and default to `gpt-6-luna`.
 - **Asyncio scheduler** (`app/scheduler.py`) — 60 s tick: reminders (critical, always sent), missed-dose follow-ups + caregiver nudges (quota-gated at `QUOTA_WARN_RATIO`), daily dose-event top-up, retention cleanup, 24 h video-review purge.
 - **Postback registry** (`app/registry.py`) — adding a button = new handler in a feature module + one `HANDLERS` entry + one rich-menu area in `scripts/create_rich_menu.py`.
 
@@ -84,10 +95,12 @@ Tracked from the user's last text message: Thai chars → `th`, Latin → `en`, 
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env   # fill in LINE and OpenAI keys
+copy .env.example .env   # fill in LINE keys and OPENAI_API_KEY
 ```
 
 Environment variables are documented in `.env.example`.
+
+For AI features, create an API key in the [OpenAI API dashboard](https://platform.openai.com/api-keys) and set `OPENAI_API_KEY` in `.env` locally or in your host's secret/environment settings. The key stays on the server and is never placed in the browser. ChatGPT subscriptions and API usage are billed separately.
 
 ### Run
 

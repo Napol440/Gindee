@@ -1,4 +1,4 @@
-"""OpenAI nutrition requests and the existing OpenRouter medicine vision requests."""
+"""OpenAI nutrition and medicine requests with defensive JSON parsing."""
 
 import base64
 import json
@@ -63,11 +63,11 @@ def _call_medicine_vision_llm(
 
     Never logs image bytes or the API key.
     """
-    if not settings.openrouter_api_key:
+    if not settings.openai_api_key:
         if settings.demo_mode:
             from app import demo
             return demo.fake_reply(system_prompt, user_text, image_bytes)
-        logger.warning("OPENROUTER_API_KEY not set")
+        logger.warning("OPENAI_API_KEY not set")
         return None
     content: list[dict[str, Any]] = []
     if image_bytes is not None:
@@ -75,22 +75,22 @@ def _call_medicine_vision_llm(
     if user_text:
         content.append({"type": "text", "text": user_text})
     payload = {
-        "model": model or settings.openrouter_model,
+        "model": model or settings.openai_model,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": content},
         ],
-        "temperature": 0.2,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
+        "reasoning_effort": "none",
     }
     headers = {
-        "Authorization": f"Bearer {settings.openrouter_api_key}",
+        "Authorization": f"Bearer {settings.openai_api_key}",
         "Content-Type": "application/json",
     }
     try:
-        for wait in (2, 5, None):  # brief back-off when OpenRouter rate-limits (429)
+        for wait in (2, 5, None):  # brief back-off when OpenAI rate-limits (429)
             resp = httpx.post(
-                "https://openrouter.ai/api/v1/chat/completions",
+                "https://api.openai.com/v1/chat/completions",
                 json=payload,
                 headers=headers,
                 timeout=timeout,
@@ -132,21 +132,33 @@ def _openai_response(
         "store": False,
         "text": {"format": {"type": "json_object"}},
     }
-    if settings.openai_model == "gpt-6.1-terra":
+    if settings.openai_model == "gpt-6-luna":
+        payload["reasoning"] = {"effort": "none"}
+    elif settings.openai_model == "gpt-6.1-terra":
         payload["reasoning"] = {"effort": "low"}
     if web_search:
         payload.update(
-            tools=[{"type": "web_search"}],
+            tools=[{
+                "type": "web_search",
+                "search_context_size": "medium",
+                "user_location": {"type": "approximate", "country": "TH", "timezone": "Asia/Bangkok"},
+            }],
             tool_choice="required",
             include=["web_search_call.action.sources"],
         )
     try:
-        response = httpx.post(
-            "https://api.openai.com/v1/responses",
-            json=payload,
-            headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-            timeout=timeout,
-        )
+        waits = (2, 5, None) if web_search else (None,)
+        for wait in waits:
+            response = httpx.post(
+                "https://api.openai.com/v1/responses",
+                json=payload,
+                headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+                timeout=timeout,
+            )
+            if response.status_code != 429 or wait is None:
+                break
+            logger.info("OpenAI web search rate-limited, retrying in %ss", wait)
+            time.sleep(wait)
         response.raise_for_status()
         data = response.json()
         if not isinstance(data, dict) or data.get("status") != "completed":
