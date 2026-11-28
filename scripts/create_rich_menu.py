@@ -8,6 +8,7 @@ Usage:
 """
 
 import sys
+import argparse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -81,21 +82,21 @@ def build_image(path: str) -> None:
     img.save(path, "PNG")
 
 
-def main() -> None:
+def main(*, ensure: bool = False) -> None:
     out = Path(__file__).resolve().parents[1] / "data" / "richmenu.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     build_image(str(out))
 
     with line_client.api() as client:
-        # Idempotent: remove previous menu with the same name.
-        try:
-            menus = client.get_rich_menu_list()
-            for m in menus:
-                if m.name == RICH_MENU_NAME:
-                    client.delete_rich_menu(m.rich_menu_id)
-                    print(f"deleted old rich menu {m.rich_menu_id}")
-        except Exception as e:
-            print(f"rich menu list failed ({type(e).__name__}); continuing")
+        menus = client.get_rich_menu_list()
+        existing = next((m for m in menus if m.name == RICH_MENU_NAME), None)
+        if ensure and existing:
+            client.set_default_rich_menu(rich_menu_id=existing.rich_menu_id)
+            print(f"activated existing rich menu {existing.rich_menu_id}")
+            return
+        if not ensure and existing:
+            client.delete_rich_menu(existing.rich_menu_id)
+            print(f"deleted old rich menu {existing.rich_menu_id}")
 
         # Build with real PostbackAction instances — parse_obj on nested
         # dicts loses the discriminator and drops action.data (400 from API).
@@ -136,4 +137,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ensure", action="store_true",
+                        help="create the menu only if it is missing; otherwise activate it")
+    main(ensure=parser.parse_args().ensure)

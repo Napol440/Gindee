@@ -37,6 +37,7 @@ def _get_float(name: str, default: float) -> float:
 class Settings:
     line_channel_secret: str = field(default_factory=lambda: os.environ.get("LINE_CHANNEL_SECRET", ""))
     line_channel_access_token: str = field(default_factory=lambda: os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", ""))
+    line_rich_menu_auto_create: bool = field(default_factory=lambda: _get_bool("LINE_RICH_MENU_AUTO_CREATE", False))
     line_bot_url: str = field(default_factory=lambda: os.environ.get("LINE_BOT_URL", ""))
     gindee_base_url: str = field(default_factory=lambda: os.environ.get("GINDEE_BASE_URL", ""))
     openai_api_key: str = field(default_factory=lambda: os.environ.get("OPENAI_API_KEY", "").strip())

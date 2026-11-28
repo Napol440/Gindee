@@ -50,7 +50,7 @@ FORM_STATE_TTL_SECONDS = 600           # 10 minutes
 EXERCISE_STATE_TTL_SECONDS = 900       # 15 minutes
 
 # Rich menu
-RICH_MENU_NAME = "gindee-main-menu"
+RICH_MENU_NAME = "gindee-main-menu-v2"
 
 # Web app users are namespaced so LINE pushes never target them.
 WEB_USER_PREFIX = "web:"

@@ -219,6 +219,12 @@ async def lifespan(app: FastAPI):
 
     os.makedirs(os.path.dirname(settings.db_path) or ".", exist_ok=True)
     db.init_db()
+    if settings.line_rich_menu_auto_create and settings.line_channel_access_token:
+        try:
+            from scripts.create_rich_menu import main as ensure_rich_menu
+            await asyncio.to_thread(ensure_rich_menu, ensure=True)
+        except Exception:
+            logger.exception("rich menu bootstrap failed; app startup will continue")
     task = asyncio.create_task(scheduler.scheduler_loop())
     logger.info("app started")
     try:
